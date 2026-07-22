@@ -1,66 +1,137 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark" data-preset="aqua">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#0b1a2b" />
-<meta name="description" content="ATX UTL — Austin Underwater Torpedo League Season 1 dashboard: standings, rosters, player profiles, stats, media and research." />
-<title>ATX UTL — Season Dashboard</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%8A%3C/text%3E%3C/svg%3E" />
+<title>UWR Training Tracker</title>
 <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-<!-- ============================ HEADER ============================ -->
 <header class="app-header">
-  <div class="brand">
-    <span class="brand-mark">🌊</span>
-    <div>
-      <h1 class="brand-title">ATX <span>UTL</span></h1>
-      <p class="brand-sub" id="brand-sub">Austin Underwater Torpedo League</p>
-    </div>
+  <div class="header-main">
+    <h1>🤿 UWR Training Tracker</h1>
+    <p class="tagline" id="countdown">Prepping for Worlds</p>
   </div>
-
   <div class="header-actions">
-    <div class="preset-picker" title="Accent preset">
-      <button class="chip" data-preset="aqua">Aqua</button>
-      <button class="chip" data-preset="reef">Reef</button>
-      <button class="chip" data-preset="abyss">Abyss</button>
-    </div>
     <button id="theme-toggle" class="icon-btn" title="Toggle light / dark" aria-label="Toggle theme">🌙</button>
-    <button id="menu-toggle" class="icon-btn only-mobile" aria-label="Menu">☰</button>
+    <button id="settings-btn" class="icon-btn" title="Settings" aria-label="Settings">⚙️</button>
   </div>
 </header>
 
-<!-- ============================ TABS ============================ -->
-<nav class="main-tabs" id="tabs" role="tablist" aria-label="Sections">
-  <button class="tab-btn active" data-tab="dashboard" role="tab">📊 Dashboard</button>
-  <button class="tab-btn" data-tab="teams" role="tab">🛡️ Teams</button>
-  <button class="tab-btn" data-tab="roster" role="tab">👤 Roster</button>
-  <button class="tab-btn" data-tab="schedule" role="tab">🗓️ Schedule</button>
-  <button class="tab-btn" data-tab="stats" role="tab">📈 Stats</button>
-  <button class="tab-btn" data-tab="media" role="tab">🎬 Media</button>
-  <button class="tab-btn" data-tab="attendance" role="tab">✅ Attendance</button>
-  <button class="tab-btn" data-tab="research" role="tab">🔬 Research</button>
-  <button class="tab-btn" data-tab="faq" role="tab">📖 Rules &amp; FAQ</button>
+<nav class="main-tabs" role="tablist" aria-label="Sections">
+  <button class="tab-btn active" data-tab="workout" role="tab" aria-selected="true">🏋️ Workout</button>
+  <button class="tab-btn" data-tab="plan" role="tab" aria-selected="false">🗓️ Full Plan</button>
+  <button class="tab-btn" data-tab="stats" role="tab" aria-selected="false">📊 Stats</button>
+  <button class="tab-btn" data-tab="research" role="tab" aria-selected="false">📚 Research</button>
 </nav>
 
-<!-- ============================ MAIN ============================ -->
-<main id="view" class="view"></main>
+<main>
+  <!-- ============================ WORKOUT ============================ -->
+  <section id="tab-workout" class="tab-panel" role="tabpanel">
+    <div class="view-controls">
+      <div class="seg" id="view-seg" role="group" aria-label="View">
+        <button class="seg-btn active" data-view="day">Day</button>
+        <button class="seg-btn" data-view="week">Week</button>
+        <button class="seg-btn" data-view="month">Month</button>
+      </div>
+      <div class="date-nav">
+        <button id="nav-prev" class="nav-btn" aria-label="Previous">‹</button>
+        <button id="nav-today" class="nav-btn today">Today</button>
+        <button id="nav-next" class="nav-btn" aria-label="Next">›</button>
+      </div>
+    </div>
 
-<div id="profile-modal" class="modal-overlay" hidden>
-  <div class="modal-card" id="profile-card" role="dialog" aria-modal="true" aria-label="Player profile"></div>
+    <div id="block-banner" class="block-banner"></div>
+    <div id="plan-view" class="plan-view"></div>
+
+    <div class="log-section">
+      <h2>📝 Workout Tracker</h2>
+      <p class="muted small">Log what you actually did. Pick a planned session to pre-fill it, or add a manual entry.</p>
+      <div id="log-form-host"></div>
+      <h3 class="recent-title">Recent workouts</h3>
+      <div id="recent-log"></div>
+    </div>
+  </section>
+
+  <!-- ============================ FULL PLAN ============================ -->
+  <section id="tab-plan" class="tab-panel" hidden role="tabpanel">
+    <div id="plan-overview" class="plan-overview"></div>
+  </section>
+
+  <!-- ============================ STATS ============================ -->
+  <section id="tab-stats" class="tab-panel" hidden role="tabpanel">
+    <div class="stats-controls">
+      <label>Range
+        <select id="stats-range">
+          <option value="30">Last 30 days</option>
+          <option value="90" selected>Last 90 days</option>
+          <option value="180">Last 6 months</option>
+          <option value="9999">All time</option>
+        </select>
+      </label>
+    </div>
+    <div id="stats-summary" class="stat-cards"></div>
+    <div class="chart-card"><h3>💪 Strength — estimated 1RM trend</h3><div class="chart-wrap"><canvas id="chart-strength"></canvas></div><p class="muted small" id="strength-empty" hidden>Log some strength sets (weight × reps) to see this.</p></div>
+    <div class="chart-card"><h3>🫁 Breath-hold — best per session</h3><div class="chart-wrap"><canvas id="chart-breath"></canvas></div><p class="muted small" id="breath-empty" hidden>Log a breath-hold time to see this.</p></div>
+    <div class="chart-card"><h3>🔥 Weekly training volume (sets)</h3><div class="chart-wrap"><canvas id="chart-volume"></canvas></div></div>
+    <div class="chart-card"><h3>✅ Consistency — sessions per week</h3><div class="chart-wrap"><canvas id="chart-consistency"></canvas></div></div>
+  </section>
+
+  <!-- ============================ RESEARCH ============================ -->
+  <section id="tab-research" class="tab-panel" hidden role="tabpanel">
+    <div id="research-content"></div>
+  </section>
+</main>
+
+<!-- ============================ SETTINGS MODAL ============================ -->
+<div id="settings-modal" class="modal-overlay" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-label="Settings">
+    <div class="modal-header"><h2>⚙️ Settings</h2><button id="settings-close" class="icon-btn" aria-label="Close">✕</button></div>
+    <div class="modal-body">
+      <h3>Estimated 1RM (lbs)</h3>
+      <p class="muted small">Used to suggest working weights. Update as you get stronger.</p>
+      <div class="settings-grid">
+        <label>Squat<input type="number" id="set-squat" min="0" step="5" /></label>
+        <label>Deadlift<input type="number" id="set-deadlift" min="0" step="5" /></label>
+        <label>Bench<input type="number" id="set-bench" min="0" step="5" /></label>
+        <label>Overhead Press<input type="number" id="set-ohp" min="0" step="5" /></label>
+        <label>Barbell Row<input type="number" id="set-row" min="0" step="5" /></label>
+        <label>Bodyweight<input type="number" id="set-bw" min="0" step="1" /></label>
+        <label>Pull-up added (lbs)<input type="number" id="set-pulladd" min="0" step="5" /></label>
+        <label>Breath-hold PB (mm:ss)<input type="text" id="set-breath" placeholder="2:30" /></label>
+      </div>
+      <button id="settings-save" class="primary-btn">Save</button>
+      <span id="settings-status" class="save-status"></span>
+
+      <hr />
+      <h3>Unavailable days</h3>
+      <p class="muted small">Days you can't train. Each is auto-set to rest and its gym session is auto-rescheduled to the next open day (Saturday — Monday stays your rest day), looking ahead up to 2 weeks; if there's no open day it's skipped. Manual per-day changes always win.</p>
+      <div class="unavail-weekdays" id="unavail-weekdays"></div>
+      <div class="unavail-dates">
+        <label class="inline">Add a date <input type="date" id="unavail-date-input" /></label>
+        <button id="unavail-date-add" class="secondary-btn">＋ Add</button>
+      </div>
+      <ul class="unavail-list" id="unavail-date-list"></ul>
+
+      <hr />
+      <h3>Data</h3>
+      <div class="data-btns">
+        <button id="export-btn" class="secondary-btn">⬇️ Export JSON</button>
+        <label class="secondary-btn file-label">⬆️ Import JSON<input type="file" id="import-file" accept="application/json" hidden /></label>
+        <button id="clear-btn" class="danger-btn">🗑 Clear my data</button>
+      </div>
+      <p class="muted small">Everything is stored locally in your browser. Export regularly to back up or move devices.</p>
+    </div>
+  </div>
 </div>
 
-<footer class="app-footer">
-  <span id="footer-venue">Deepend Fitness — Austin, Texas</span>
-  <span class="dot">•</span>
-  <span>ATX UTL · Season 1 · demo data</span>
-</footer>
+<div id="toast" class="toast" hidden></div>
 
 <script src="vendor/chart.umd.js"></script>
-<script src="js/data.js"></script>
-<script src="js/content.js"></script>
-<script src="js/charts.js"></script>
+<script src="js/plan-data.js"></script>
+<script src="js/plan.js"></script>
+<script src="js/storage.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

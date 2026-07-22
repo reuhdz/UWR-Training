@@ -1,12 +1,12 @@
+# Dependencies / build tooling (none needed at runtime — Chart.js is vendored)
+node_modules/
+tools/
+
+# Local exports & backups
+*.export.json
+uwr-tracker-export-*.json
+
 # OS / editor cruft
 .DS_Store
 Thumbs.db
 *.log
-.idea/
-.vscode/
-
-# local dev only (not needed on GitHub Pages)
-.preview-server.js
-
-# node (only if you ever add tooling)
-node_modules/
