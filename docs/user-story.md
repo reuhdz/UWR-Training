@@ -1,11 +1,10 @@
 # UWR Training Tracker — Product Story & Requirements
 
-> **Status:** v0.7 — ✅ app BUILT (all 4 stories) + a **Full Plan** tab (whole
-> macrocycle at a glance) + **Schedule Adjustments** (Story 5): mark rest, move,
-> **replace**, or **mark days unavailable** so the schedule **auto-reschedules**
-> the displaced session. Plan is **holistic & research-based** (all four
-> goals), with **balanced push/pull** strength and first-class conditioning +
-> breath work; the athlete's PDF was one input, not the source of truth (see below).
+> **Status:** v0.8 — the fixed 44-week calendar, Full Plan grid, and schedule
+> adjustments (Stories 2 and 5) are **superseded by Story 6**: each day defaults
+> to rest and the athlete logs one or more workouts by **type**, each type has a
+> research-based template with alternatives, and dry CO₂ / O₂ breath tables are
+> offered every day. Stories 1–5 below are kept as history.
 > App: `../index.html` · Plan data: `../js/plan-data.js` · Build notes:
 > `project-handoff.md`. This story stays the editable source of truth for future changes.
 >
@@ -241,6 +240,28 @@ planned days when I work late, a practice gets cancelled, or I'm run-down
 
 ---
 
+### STORY 6 — Log workouts by type instead of following a strict schedule
+**As** an athlete whose week changes constantly, **I want** to log whatever type
+of workout I actually did on a day **so that** the tracker reflects my real
+training instead of a calendar I can't follow.
+
+**Acceptance criteria**
+- [x] Workout types I can log: **Strength** (Chest & Triceps, Legs, Back &
+      Biceps), **Power** (Upper Body, Lower Body, Full Body), **Cardio** (UTL,
+      Swimming, Running), **Muscle Conditioning** (Circuit), **UWR**, **DEF**.
+- [x] I can log **multiple workouts on a single day**.
+- [x] A day with nothing logged **defaults to a rest day** (Day, Week, Month and
+      Stats all treat it that way).
+- [x] Every type has a **research-based workout** with **alternatives** for each
+      exercise or drill (tap to reveal).
+- [x] Every strength workout includes **at least one dynamic / rotational power
+      set** for that body part (chest: med-ball chest pass + rotational shot-put;
+      legs: box jump + 180° rotational jump; back: med-ball slam + fast woodchop).
+- [x] **O₂ and CO₂ breath tables are shown for every day**, scaled to my static
+      PB, and each can be logged.
+
+---
+
 ## 4. Cross-cutting / non-functional requirements
 - [ ] **Data model** for plan + logs is structured JSON (so viewer + stats read
       from the same source; editing the plan = editing data, per `Plant_Care`
@@ -256,13 +277,14 @@ planned days when I work late, a practice gets cancelled, or I'm run-down
 ---
 
 ## 5. Tab structure (as built)
-1. **Workout** — plan viewer (day/week/month filter) + workout tracker. Tapping
-   any exercise name in a strength session reveals **3–5 alternative movements**
-   for that pattern (swap by equipment / joint comfort, keep the prescription).
-2. **Full Plan** — the whole 44-week macrocycle at a glance (colour-coded grid).
-3. **Stats** — analytics from tracked data.
-4. **Research** — protocol overview, principles, goal map, testing/progression,
-   injury, nutrition, safety + cited resources.
+1. **Workout** — Day / Week / Month views of what was logged (empty days = rest),
+   a workout-type picker that opens the template for that type, the day's CO₂ /
+   O₂ breath tables, and the workout tracker.
+2. **Library** — every workout template plus both breath tables, with swap options.
+3. **Stats** — analytics from tracked data (incl. workouts by type, training vs.
+   rest days).
+4. **Research** — protocol overview, principles, why each workout is built the
+   way it is, testing/progression, injury, nutrition, safety + cited resources.
 
 *(Optional future tabs: Breath Lab for CO₂/O₂ tables & timers; Tournament countdown.)*
 
