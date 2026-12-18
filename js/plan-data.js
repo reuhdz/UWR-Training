@@ -1,21 +1,19 @@
 /* =============================================================================
  * plan-data.js — UWR Training Tracker
- * A holistic, research-based 10-month plan that develops ALL FOUR goals from the
- * brief — functional strength, endurance, recovery breath, and calmness — for an
- * experienced UWR athlete (goalie/forward). Built from published UWR match
- * physiology, water-polo & swimming S&C, NSCA periodization/tapering, freediving
- * CO₂/O₂ work, and Woorons' voluntary-hypoventilation research. The athlete's
- * source PDF was one input among many; strength is BALANCED (push ≈ pull), and
- * conditioning + breath are programmed as first-class work, not afterthoughts.
+ * A flexible, research-based training library for an experienced UWR athlete
+ * (goalie/forward). There is no fixed calendar: each day defaults to REST and
+ * the athlete logs one or more workouts by TYPE (strength / power / cardio /
+ * muscle conditioning / UWR / DEF). Every type has a research-based template
+ * with swap options, and every day offers dry CO₂ and O₂ breath tables scaled
+ * to the athlete's static PB.
  *
- * Edit THIS file to change the plan. User-logged workouts live in localStorage.
- * Loaded as a plain <script> — everything here is a global const.
+ * Edit THIS file to change the templates. User-logged workouts live in
+ * localStorage. Loaded as a plain <script> — everything here is a global const.
  * ========================================================================== */
 
 const APP = {
   name: "UWR Training Tracker",
-  version: "0.4",
-  planStartMonday: "2026-07-20", // must be a Monday
+  version: "0.5",
 };
 
 /* ---- Athlete baseline (editable in Settings; these are seed defaults) -------
@@ -32,8 +30,8 @@ const ATHLETE_DEFAULTS = {
   breathHoldPB: 150,      // best DRY static hold (2:30)
 };
 
-/* ---- Tournaments — engine auto-inserts taper (week before) + competition
- * (week of) around each. Exact Worlds date TBD (May 2027) — edit when known. */
+/* ---- Tournaments (header countdown + Research tab). Exact Worlds date TBD
+ * (May 2027) — edit when known. */
 const TOURNAMENTS = [
   { date: "2026-08-13", name: "Tune-up #1",              tier: "tuneup",  note: "Early — train through, light sharpen." },
   { date: "2026-10-10", name: "Tune-up #2",              tier: "tuneup",  note: "Mini taper, then rebuild." },
@@ -44,13 +42,13 @@ const TOURNAMENTS = [
 
 /* ---- Key training principles (holistic, research-based) ------------------- */
 const PRINCIPLES = [
-  { title: "Train all four goals together", text: "Every week develops functional strength, endurance, recovery breath, and calmness. The big in-water days (Sun + Wed) drive sport-specific endurance and apnea; the 3 dryland days add balanced strength, power, targeted conditioning, and dry breath work." },
-  { title: "Balanced, full-body strength", text: "Pushing and pulling are programmed roughly 1:1 across the week (bench/overhead press balanced with pull-ups/rows). Full-body, multi-joint lifts transfer to grappling for the ball, sprinting off the bottom, and holding position under contact." },
-  { title: "Power & repeated-sprint ability win UWR", text: "Match data show high heart rates and lactate with repeated breath-hold sprints. From Phase 2 on, explosive lifting (jumps, Olympic-from-hang, med-ball) plus repeated-sprint conditioning develop the primary performance driver." },
-  { title: "Breath is trained deliberately and safely", text: "Recovery breath (dry CO₂ tolerance tables) and calmness (box/diaphragmatic breathing, later O₂/VHL) are periodized like everything else — never unsupervised in water, never after hyperventilation." },
-  { title: "Sport-specific: single-leg, core, grip", text: "UWR is a 3-D, one-leg-at-a-time contact sport. Split squats, anti-rotation/anti-extension core in all planes, and loaded carries build the trunk stability and grip that win battles for the ball and the bottom." },
-  { title: "Periodize toward the peak", text: "Four blocks — Anatomical Adaptation → Maximal Strength → Power & Speed-Strength → Competition Peak — with a short taper before each tune-up and a full taper into Worlds. Intensity is held while volume is cut during tapers (NSCA)." },
-  { title: "Recovery is part of the program", text: "Monday is full rest after the heavy Sunday load; Saturday is rest or a light technique swim. Deloads land every 4th week and at phase transitions. Adaptation happens when you recover." },
+  { title: "Rest is the default", text: "Every day starts as a rest day. Log what you actually did — one workout or several — and the tracker builds your history from that instead of from a fixed calendar." },
+  { title: "Power first, while fresh", text: "Every strength template opens with a dynamic or rotational power set for the same body part. Explosive work done before fatiguing sets keeps velocity high, and a heavy set can then potentiate the next explosive effort (Seitz & Haff, 2016)." },
+  { title: "Balance the splits across the week", text: "Chest & triceps, legs, and back & biceps together cover push, pull, squat and hinge. Aim for roughly as many pulling sets as pushing sets per week, and hit each muscle group about twice a week — weekly set volume drives strength and muscle gain (Schoenfeld et al., 2017)." },
+  { title: "Power & repeated-sprint ability win UWR", text: "Match data show high heart rates and lactate with repeated breath-hold sprints. Explosive lifting, jumps and med-ball throws plus repeated-sprint cardio develop that ability." },
+  { title: "Mostly easy, some very hard", text: "Endurance athletes improve most with ~80% of cardio at an easy, conversational intensity and ~20% hard (Seiler, 2010). UWR, UTL and DEF already supply a lot of hard work, so keep swims and runs easy on most days." },
+  { title: "Breath is trained deliberately and safely", text: "Dry CO₂ tables build tolerance to the urge to breathe (faster surface recovery); dry O₂ tables build hypoxia tolerance and calm. Pick ONE table per session, never in water alone, never after hyperventilating." },
+  { title: "Sport-specific: rotation, single-leg, core, grip", text: "UWR is a 3-D, one-leg-at-a-time contact sport. Rotational throws, split squats, anti-rotation core and loaded carries build the trunk stiffness and grip that win battles for the ball and the bottom." },
 ];
 
 /* ---- Reference library (Research tab), grouped ---------------------------- */
@@ -62,7 +60,16 @@ const REFERENCES = [
     { label: "Core stabilization training in UWR athletes — RCT protocol (ClinicalTrials NCT06728267)", url: "https://clinicaltrials.gov/study/NCT06728267" },
     { label: "Underwater Rugby Australia — competitive demands overview", url: "https://www.uwra.org.au/what-is-uwr" },
   ]},
-  { group: "Conditioning: repeated-sprint, aerobic base & hypoventilation", items: [
+  { group: "Strength, power & workout design", items: [
+    { label: "Suchomel et al. (2016) — The importance of muscular strength in athletic performance (Sports Med)", url: "https://doi.org/10.1007/s40279-016-0486-0" },
+    { label: "Seitz & Haff (2016) — Post-activation potentiation of jump, sprint, throw & upper-body ballistic performance: meta-analysis (Sports Med)", url: "https://doi.org/10.1007/s40279-015-0415-7" },
+    { label: "Schoenfeld et al. (2017) — Weekly resistance-training volume vs. muscle gain: dose-response meta-analysis (J Sports Sci)", url: "https://doi.org/10.1080/02640414.2016.1210197" },
+    { label: "de Villarreal et al. (2009) — Plyometric training variables for vertical jump: meta-analysis (JSCR)", url: "https://doi.org/10.1519/JSC.0b013e318196b7c6" },
+    { label: "Szymanski et al. (2007) — 12 weeks of medicine-ball training improves rotational power (JSCR)", url: "https://doi.org/10.1519/R-18415.1" },
+    { label: "Klika & Jordan (2013) — High-intensity circuit training using body weight (ACSM Health & Fitness J)", url: "https://doi.org/10.1249/FIT.0b013e31828cb1e8" },
+  ]},
+  { group: "Conditioning: intensity distribution, repeated-sprint & hypoventilation", items: [
+    { label: "Seiler (2010) — Best practice for training intensity & duration distribution in endurance athletes (IJSPP)", url: "https://doi.org/10.1123/ijspp.5.3.276" },
     { label: "Woorons et al. (2017) — Repeated-sprint training in hypoxia via VHL improves RSA in swimming (IJSPP)", url: "https://doi.org/10.1123/ijspp.2015-0674" },
     { label: "Woorons et al. (2016) — Hypoventilation training at supramaximal intensity improves swimming performance (MSSE)", url: "https://doi.org/10.1249/mss.0000000000000863" },
     { label: "Deep-water running metabolic demands vs. treadmill (low-impact aerobic conditioning)", url: "https://www.jstage.jst.go.jp/article/ahs/18/2/18_2_31/_pdf" },
@@ -70,13 +77,10 @@ const REFERENCES = [
   { group: "Water polo & aquatic strength (transferable)", items: [
     { label: "Botonis/Platanou — Physiological & tactical on-court demands of water polo (NSCA JSCR 2019)", url: "https://journals.lww.com/nsca-jscr/fulltext/2019/11000/physiological_and_tactical_on_court_demands_of.36.aspx" },
     { label: "Concurrent strength + HIIT in water polo (J Human Kinetics 2019)", url: "https://doi.org/10.2478/hukin-2019-0001" },
-    { label: "Training loads, wellness & tapering for a water-polo tournament (2018)", url: "https://doi.org/10.2478/hukin-2018-0053" },
     { label: "Vanguard Aquatics — strength & power periodization for water polo", url: "https://vanguardaquatics.com/strength-and-power-training-for-water-polo-advanced-exercises-and-periodization/" },
   ]},
-  { group: "Periodization, strength & peaking", items: [
-    { label: "NSCA — Application of program design to training seasons", url: "https://www.nsca.com/education/articles/kinetic-select/application-of-program-design-to-training-seasons/" },
+  { group: "Periodization & peaking", items: [
     { label: "NSCA — Tapering and peaking (hold intensity, cut volume 60–90%, 4–28 days)", url: "https://www.nsca.com/education/articles/kinetic-select/tapering-and-peaking/" },
-    { label: "Block periodization, emphasis on strength-power (NSCA JSCR 2021)", url: "https://journals.lww.com/nsca-jscr/fulltext/2021/08000/periodization_and_block_periodization_in_sports_.39.aspx" },
     { label: "World Rugby Passport — resistance training for maximum strength", url: "https://passport.world.rugby/conditioning-for-rugby/introduction-to-conditioning-adult/general-conditioning/resistance-training-for-maximum-strength/" },
   ]},
   { group: "Breath-hold / apnea training & SAFETY", items: [
@@ -85,10 +89,6 @@ const REFERENCES = [
     { label: "American Red Cross Aquatics — injury prevention: hyperventilation & breath-holding", url: "https://rcaquatic.wpenginepowered.com/guidelines-database/injury-prevention/" },
     { label: "CO₂ & O₂ tables — building breath-hold tolerance (Freediving Guides)", url: "https://freedivingguides.com/freediving-training/co2-tables/" },
     { label: "CO₂ vs O₂ tables — which & when (Freediving Base)", url: "https://freedivingbase.com/learn/breath-hold/co2-tables-vs-o2-tables/" },
-  ]},
-  { group: "General S&C references", items: [
-    { label: "Joyce & Lewindon — High-Performance Training for Sports (Human Kinetics)", url: "https://us.humankinetics.com/blogs/excerpt/physical-and-physiological-demands-of-rugby" },
-    { label: "Athlete's source: UWR 10-Month Strength Protocol (one input, not the sole source)", url: "" },
   ]},
 ];
 
@@ -121,36 +121,46 @@ function makeO2Table(pbSec, rounds = 8) {
     detail: `Fixed 2:00 rest. Holds climb ${fmtTime(start)} → ${fmtTime(end)} (≤80% of your ${fmtTime(pbSec)} PB). Higher blackout risk than CO₂ work.`,
     rounds: list, safety: BREATH_SAFETY.dry + " In water: " + BREATH_SAFETY.pool };
 }
+const BREATH_GUIDANCE = [
+  "Do ONE table per session — CO₂ or O₂, not both back-to-back. If you want both on the same day, separate them by several hours.",
+  "Alternate: CO₂ builds recovery breathing (shorter surface time between dives); O₂ builds breath-hold capacity and calm under hypoxia.",
+  "Skip the table, or keep it to an easy CO₂ table, on days you already did UWR or DEF — they're heavy apnea days.",
+  "Re-test your dry static PB every ~2 weeks and update it in ⚙️ Settings so the tables scale with you.",
+];
 
-/* ---- Warm-up (prepended to gym sessions via the engine) ------------------- */
+/* ---- Warm-up (shown at the top of gym workouts) --------------------------- */
 const WARMUP = [
   { ex: "Row erg / bike", vol: "5 min", note: "Light — raise core temperature." },
   { ex: "World's Greatest Stretch", vol: "5 ea side", note: "Hips, T-spine, hamstrings." },
   { ex: "Band pull-apart + dislocate", vol: "2×15", note: "Shoulder prep for pressing & pulling." },
-  { ex: "90/90 hip rotations", vol: "10 ea", note: "Hip IR/ER." },
   { ex: "Ramp-up sets", vol: "2–3", note: "Build to the first working load of the day." },
 ];
 
 /* ---- Exercise alternatives ------------------------------------------------
- * 3–5 swap options per movement pattern. A block's exercise name is matched by
+ * 3–5 swap options per movement pattern. A workout item's name is matched by
  * substring against `match` (first group wins, so groups are ordered specific →
- * general). Surfaced in the UI: tap an exercise in a strength session to reveal
- * its alternatives. Swaps keep the same pattern/stimulus — pick by equipment,
- * joint comfort, or preference; keep the prescribed sets/reps/load.
+ * general). Items can also carry their own `alts` list, which takes priority.
+ * Swaps keep the same pattern/stimulus — pick by equipment, joint comfort, or
+ * preference; keep the prescribed sets/reps/load.
  */
 const EXERCISE_ALTERNATIVES = [
-  { label: "Conditioning", match: ["conditioning"], alts: [
-    { name: "Bike / Row Intervals", cue: "e.g. 30s hard / 90s easy." },
-    { name: "Repeated-Sprint Swim", cue: "6–8 × 25 yd — UWR-specific." },
-    { name: "Ski-Erg Intervals", cue: "Upper-body-biased metabolic work." },
-    { name: "Assault-Bike Sprints", cue: "Full-body; brutal but low-impact." },
-    { name: "Zone-2 Easy Cardio", cue: "20–30 min nasal-breathing base." },
-  ] },
   { label: "Rear-delt / cuff (Face Pull)", match: ["face pull"], alts: [
     { name: "Band Pull-Apart", cue: "High reps; rear delts + scapular control." },
     { name: "Reverse Pec-Deck / Rear-Delt Fly", cue: "Machine or DB, strict tempo." },
     { name: "Prone YTW Raises", cue: "On an incline bench; cuff + lower traps." },
     { name: "Cable Face Pull (kneeling)", cue: "Same pattern, different line of pull." },
+  ] },
+  { label: "Upper-body plyometric push", match: ["chest pass", "plyometric push", "clap push"], alts: [
+    { name: "Plyometric Push-Up", cue: "Hands leave the floor; land soft." },
+    { name: "Med-Ball Chest Pass (to wall)", cue: "Explosive two-hand pass; catch and reset." },
+    { name: "Drop Push-Up (off low boxes)", cue: "Reactive — hands drop to floor and rebound." },
+    { name: "Landmine Punch Throw", cue: "Explosive single-arm press off the back foot." },
+  ] },
+  { label: "Rotational push power", match: ["shot-put", "shot put", "landmine punch"], alts: [
+    { name: "Med-Ball Rotational Shot-Put Throw", cue: "Load the back hip, rotate, punch through." },
+    { name: "Landmine Rotational Press", cue: "Pivot the back foot; press across the body." },
+    { name: "Cable Rotational Punch", cue: "Constant tension; fast hips, fast hand." },
+    { name: "Single-Arm DB Push Press (split stance)", cue: "Lower-skill rotational push." },
   ] },
   { label: "Vertical pull", match: ["pull-up", "pull up", "pulldown", "chin-up", "chin up"], alts: [
     { name: "Lat Pulldown", cue: "Same pattern, easily scaled load." },
@@ -165,7 +175,27 @@ const EXERCISE_ALTERNATIVES = [
     { name: "Inverted / Ring Row", cue: "Bodyweight; scale by foot position." },
     { name: "Barbell / Pendlay Row", cue: "Heavy bilateral pull." },
   ] },
-  { label: "Horizontal push", match: ["bench", "push-up", "push up", "dips", "floor press", "chest press"], alts: [
+  { label: "Biceps / elbow flexion", match: ["curl"], alts: [
+    { name: "EZ-Bar Curl", cue: "Wrist-friendly bar." },
+    { name: "Incline DB Curl", cue: "Long-length bias on the biceps." },
+    { name: "Hammer Curl", cue: "Brachioradialis + grip — ball security." },
+    { name: "Cable Curl", cue: "Constant tension." },
+    { name: "Chin-Up (slow eccentric)", cue: "Compound biceps option." },
+  ] },
+  { label: "Triceps / elbow extension", match: ["pushdown", "triceps", "skull crusher", "close-grip"], alts: [
+    { name: "Cable Rope Pushdown", cue: "Spread the rope at lockout." },
+    { name: "Overhead Cable / DB Extension", cue: "Long-head bias (stretched position)." },
+    { name: "EZ-Bar Skull Crusher", cue: "Lower behind the head for a bigger stretch." },
+    { name: "Close-Grip Bench Press", cue: "Heavy compound triceps." },
+    { name: "Diamond Push-Up", cue: "Bodyweight option." },
+  ] },
+  { label: "Chest fly / adduction", match: ["fly", "crossover"], alts: [
+    { name: "Cable Crossover", cue: "Squeeze across midline." },
+    { name: "DB Fly (flat or incline)", cue: "Control the stretch." },
+    { name: "Pec-Deck", cue: "Machine — easy to go close to failure safely." },
+    { name: "Svend Press", cue: "Plate squeeze; no equipment needed." },
+  ] },
+  { label: "Horizontal push", match: ["bench", "incline", "push-up", "push up", "dips", "floor press", "chest press"], alts: [
     { name: "DB Bench Press", cue: "Bigger ROM; shoulder-friendly." },
     { name: "Floor Press", cue: "Less shoulder stress; lockout focus." },
     { name: "Weighted Push-Up", cue: "Bodyweight; scale with a plate/band." },
@@ -177,7 +207,6 @@ const EXERCISE_ALTERNATIVES = [
     { name: "Push Press", cue: "Add leg drive for heavier / more power." },
     { name: "Half-Kneeling Landmine Press", cue: "Shoulder-friendly pressing angle." },
     { name: "Z-Press", cue: "Seated on floor; strict, core-braced." },
-    { name: "Arnold Press", cue: "Full-ROM DB variation." },
   ] },
   { label: "Adductor (Copenhagen)", match: ["copenhagen"], alts: [
     { name: "Side Plank (+ leg lift)", cue: "Lateral core; easy regression." },
@@ -185,18 +214,30 @@ const EXERCISE_ALTERNATIVES = [
     { name: "Cable/Band Hip Adduction", cue: "Isolated adductors." },
     { name: "Cossack Squat", cue: "Loaded adductor length + strength." },
   ] },
+  { label: "Calf / ankle (fin kick)", match: ["calf"], alts: [
+    { name: "Single-Leg Calf Raise (DB)", cue: "Full stretch at the bottom, pause at top." },
+    { name: "Seated Calf Raise", cue: "Soleus bias — bent knee." },
+    { name: "Pogo Hops", cue: "Reactive ankle stiffness." },
+    { name: "Tibialis Raise", cue: "Balances the calves; ankle health." },
+  ] },
   { label: "Anti-rotation core (Pallof)", match: ["pallof"], alts: [
     { name: "Cable/Band Pallof Press", cue: "Standard anti-rotation hold." },
     { name: "Half-Kneeling Chop / Lift", cue: "Diagonal anti-rotation." },
     { name: "Bird-Dog", cue: "Bodyweight anti-rotation." },
     { name: "Suitcase Carry", cue: "Loaded anti-lateral-flexion." },
   ] },
-  { label: "Jump / plyometric", match: ["box jump", "broad jump", "jump squat", "bound", "depth jump"], alts: [
+  { label: "Lateral / rotational jump", match: ["lateral bound", "skater", "rotational jump", "180"], alts: [
+    { name: "Lateral Bound (stick the landing)", cue: "Frontal-plane power; hold 2s on landing." },
+    { name: "180° Rotational Jump", cue: "Jump, turn in the air, land balanced." },
+    { name: "Skater Hops", cue: "Continuous side-to-side, quick contacts." },
+    { name: "Med-Ball Rotational Scoop Toss", cue: "Hip-driven rotation from a squat." },
+  ] },
+  { label: "Jump / plyometric", match: ["box jump", "broad jump", "jump squat", "bound", "depth jump", "trap-bar jump"], alts: [
     { name: "Box Jump", cue: "Land soft; reset every rep." },
     { name: "Broad Jump", cue: "Horizontal power." },
     { name: "Countermovement Vertical Jump", cue: "No box needed; max intent." },
     { name: "Hurdle Hops", cue: "Reactive; minimal ground contact." },
-    { name: "Trap-Bar Jump", cue: "Light load, explode up." },
+    { name: "Trap-Bar Jump", cue: "Light load (~20–30% DL), explode up." },
   ] },
   { label: "Single-leg", match: ["split squat", "lunge", "step-up", "step up", "pistol", "single-leg", "single leg"], alts: [
     { name: "Bulgarian Split Squat", cue: "Rear foot elevated; DB or BB." },
@@ -210,21 +251,19 @@ const EXERCISE_ALTERNATIVES = [
     { name: "Back Squat", cue: "Most loadable." },
     { name: "Goblet Squat", cue: "Groove depth; easy to learn." },
     { name: "Safety-Bar Squat", cue: "Shoulder-friendly bar position." },
-    { name: "Trap-Bar Squat", cue: "Hybrid squat/hinge; easy to load." },
+    { name: "Leg Press", cue: "No spinal load; push close to failure safely." },
   ] },
   { label: "Hip extension (bridge/thrust)", match: ["hip thrust", "glute bridge"], alts: [
     { name: "Barbell Hip Thrust", cue: "Loaded glute power." },
     { name: "Single-Leg Hip Thrust", cue: "Unilateral; no bar needed." },
     { name: "Glute Bridge (banded)", cue: "Bodyweight regression." },
     { name: "Cable Pull-Through", cue: "Hinge + glute finisher." },
-    { name: "Kettlebell Swing", cue: "Ballistic hip extension." },
   ] },
   { label: "Ballistic hinge (swing)", match: ["swing"], alts: [
     { name: "Kettlebell Swing", cue: "Hip snap; posterior-chain power." },
     { name: "Dumbbell Swing", cue: "Use one DB if no KB." },
     { name: "Cable Pull-Through", cue: "Grooves the hinge pattern." },
     { name: "Kettlebell Clean", cue: "Power + grip." },
-    { name: "Broad Jump", cue: "Alternative expression of hip power." },
   ] },
   { label: "Hip hinge (deadlift/RDL)", match: ["deadlift", "trap-bar", "romanian", "rdl", "speed pull", "good morning"], alts: [
     { name: "Romanian Deadlift", cue: "Hamstrings/glutes; controlled eccentric." },
@@ -240,11 +279,11 @@ const EXERCISE_ALTERNATIVES = [
     { name: "Med-Ball Overhead Throw", cue: "Explosive; no barbell technique." },
     { name: "Clean High Pull", cue: "The pull without the catch." },
   ] },
-  { label: "Throw / rotational power", match: ["med-ball", "medicine ball", "med ball", "slam", "rotational throw", "landmine rotation"], alts: [
+  { label: "Throw / rotational power", match: ["med-ball", "medicine ball", "med ball", "slam", "rotational throw", "landmine rotation", "woodchop", "scoop toss"], alts: [
     { name: "Med-Ball Slam", cue: "Overhead full-body power." },
     { name: "Med-Ball Rotational Throw", cue: "Hip-driven rotation into a wall." },
     { name: "Landmine Rotation", cue: "Controlled rotational power." },
-    { name: "Cable Woodchop", cue: "Rotational, constant tension." },
+    { name: "Cable Woodchop (fast)", cue: "Rotational, constant tension." },
     { name: "Rotational Scoop Toss", cue: "Explosive hip rotation." },
   ] },
   { label: "Anti-extension core", match: ["ab wheel", "dead bug", "hollow", "rollout", "plank", "leg raise", "knee raise"], alts: [
@@ -258,7 +297,6 @@ const EXERCISE_ALTERNATIVES = [
     { name: "Farmer's Carry", cue: "Heavy — grip, core, traps." },
     { name: "Suitcase Carry", cue: "Unilateral anti-lateral-flexion." },
     { name: "Front-Rack Carry", cue: "Upright posture; core brace." },
-    { name: "Overhead Carry", cue: "Shoulder stability under load." },
     { name: "Sled Push / Drag", cue: "Loaded carry-style conditioning." },
   ] },
 ];
@@ -270,193 +308,243 @@ function alternativesFor(name) {
 }
 
 /* =============================================================================
- * PHASES — 4-block macrocycle. Each phase defines weekly gym sessions by SLOT.
- * Slots: tue / thu / fri (Phase 4: tue / thu). Monday is full rest; Wed & Sun are
- * the fixed in-water days; Saturday is rest/light.
- *  Weekly theme (P1–P3): Tue = strength (+ recovery-breath), Thu = power +
- *  conditioning, Fri = strength (+ calmness-breath).
- * Session item: { name, sets, reps, rest, lift?, loadPct?, quality?, note? }
+ * WORKOUT TYPES — what the athlete can log on any day.
+ * Category → one or more types. Each type has a template (`items`):
+ *   { name, sets?, reps?, scheme?, rest?, lift?, loadPct?, kind, note?, alts? }
+ *   kind ∈ power | main | accessory | core | drill | conditioning
+ *     "power" marks the dynamic / rotational power set(s) done first while fresh.
+ *     "drill"/"conditioning" are non-lift work (kept out of set/rep prefill).
  *   lift ∈ squat|front_squat|deadlift|trap_bar|bench|ohp|row|pullup → suggests load
- *   quality "conditioning" marks non-lift metabolic work (kept out of load prefill)
+ *   alts overrides the pattern-matched EXERCISE_ALTERNATIVES for that item.
+ *   logAs ∈ lifts | session — which log-form shape the template pre-fills.
  * ========================================================================== */
-const PHASES = {
-  p1: {
-    label: "Phase 1 — Anatomical Adaptation", months: "Months 1–2", color: "#5b8def",
-    loadNote: "60–72% 1RM · RPE 6–7 · build work capacity",
-    goal: "Build connective-tissue tolerance, groove balanced push/pull patterns, lay an aerobic base, and start CO₂/relaxation breath work. Purposeful volume — not a deload.",
-    days: {
-      tue: { title: "Full-Body Strength A (+ recovery breath)", focus: "strength", duration: "60 min", items: [
-        { name: "Goblet / Front Squat", sets: 3, reps: "10", rest: "90s", lift: "front_squat", loadPct: 0.65, note: "Groove depth before loading." },
-        { name: "Bench Press", sets: 3, reps: "10", rest: "90s", lift: "bench", loadPct: 0.65, note: "Push. Alt: DB bench." },
-        { name: "Chest-Supported DB Row", sets: 3, reps: "10", rest: "75s", note: "Pull (balances the press)." },
-        { name: "Romanian Deadlift", sets: 3, reps: "10", rest: "90s", note: "3-sec eccentric; posterior chain." },
-        { name: "Half-Kneeling DB Shoulder Press", sets: 3, reps: "10 ea", rest: "60s", note: "Push. Anti-arch core too." },
-        { name: "Pull-Up / Lat Pulldown", sets: 3, reps: "8–10", rest: "75s", lift: "pullup", note: "Pull." },
-        { name: "Pallof Press", sets: 3, reps: "10 ea", rest: "45s", note: "Anti-rotation core." },
-      ]},
-      thu: { title: "Power Intro + Conditioning", focus: "power", duration: "55 min", items: [
-        { name: "Box Jump", sets: 4, reps: "5", rest: "90s", note: "Land soft; max height." },
-        { name: "Med-Ball Slam", sets: 4, reps: "6", rest: "60s", note: "Full-body power." },
-        { name: "DB Push Press", sets: 3, reps: "6", rest: "90s", note: "Triple-extension push power." },
-        { name: "Kettlebell Swing", sets: 3, reps: "12", rest: "60s", note: "Hip power + posterior chain." },
-        { name: "Conditioning — Bike/Row intervals", sets: 6, reps: "30s hard / 90s easy", rest: "—", quality: "conditioning", note: "Aerobic-power base. Keep form crisp." },
-        { name: "Suitcase Carry", sets: 3, reps: "30m ea", rest: "60s", note: "Lateral core + grip." },
-      ]},
-      fri: { title: "Full-Body Strength B (+ calmness breath)", focus: "strength", duration: "60 min", items: [
-        { name: "Trap-Bar Deadlift", sets: 3, reps: "8", rest: "2 min", lift: "trap_bar", loadPct: 0.65, note: "Alt: conventional DL." },
-        { name: "Overhead Press", sets: 3, reps: "8", rest: "90s", lift: "ohp", loadPct: 0.65, note: "Push. Alt: DB press." },
-        { name: "Barbell Row", sets: 3, reps: "8", rest: "90s", lift: "row", loadPct: 0.65, note: "Pull (balances the OHP)." },
-        { name: "Bulgarian Split Squat", sets: 3, reps: "8 ea", rest: "75s", note: "Single-leg strength." },
-        { name: "Dips / Push-Up", sets: 3, reps: "10", rest: "60s", note: "Push." },
-        { name: "Face Pull", sets: 3, reps: "15", rest: "45s", note: "Pull + rear-delt / cuff health." },
-        { name: "Dead Bug", sets: 3, reps: "8 ea", rest: "45s", note: "Anti-extension core." },
-        { name: "Conditioning — Zone-2 finisher", sets: 1, reps: "15–20 min easy", rest: "—", quality: "conditioning", note: "Easy bike/swim/row; nasal-breathing aerobic base." },
-      ]},
-    },
-  },
-
-  p2: {
-    label: "Phase 2 — Maximal Strength", months: "Months 3–4", color: "#e0592a",
-    loadNote: "80–90% 1RM · 3–5 reps · long rest",
-    goal: "Develop peak force with balanced heavy compounds (press + pull + squat + hinge). Maintain conditioning and CO₂ breath. Test key lifts at the start and end.",
-    days: {
-      tue: { title: "Upper-Body Strength (balanced) + recovery breath", focus: "strength", duration: "65 min", items: [
-        { name: "Bench Press", sets: 5, reps: "3–5", rest: "3 min", lift: "bench", loadPct: 0.85, note: "Primary push. Alt: floor press." },
-        { name: "Weighted Pull-Up", sets: 5, reps: "3–5", rest: "3 min", lift: "pullup", loadPct: 0.82, note: "Primary pull." },
-        { name: "Overhead Press", sets: 4, reps: "5", rest: "2.5 min", lift: "ohp", loadPct: 0.80, note: "Push." },
-        { name: "Barbell Row", sets: 4, reps: "5", rest: "2.5 min", lift: "row", loadPct: 0.80, note: "Pull (balances the OHP)." },
-        { name: "Ab Wheel Rollout", sets: 3, reps: "8", rest: "90s", note: "Anti-extension core." },
-      ]},
-      thu: { title: "Power + Anaerobic Conditioning", focus: "power", duration: "60 min", items: [
-        { name: "Hang Power Clean", sets: 5, reps: "3", rest: "3 min", note: "From the hang. Technique first. Alt: DB high pull." },
-        { name: "Box Jump", sets: 4, reps: "4", rest: "2 min", note: "Max height." },
-        { name: "Push Press", sets: 4, reps: "3", rest: "2 min", lift: "ohp", loadPct: 0.75, note: "Explosive push." },
-        { name: "Conditioning — Repeated-sprint", sets: 2, reps: "6×25 yd (45s rest)", rest: "3 min", quality: "conditioning", note: "Swim or row. Mirrors UWR repeated-sprint demand." },
-        { name: "Farmer's Carry", sets: 4, reps: "40m", rest: "90s", note: "Heavy — grip, core, traps." },
-      ]},
-      fri: { title: "Lower-Body Maximal Strength (+ calmness breath)", focus: "strength", duration: "65 min", items: [
-        { name: "Front Squat", sets: 5, reps: "3–5", rest: "3 min", lift: "front_squat", loadPct: 0.85, note: "82–88% 1RM. Alt: safety-bar / back squat." },
-        { name: "Deadlift", sets: 4, reps: "3", rest: "3 min", lift: "deadlift", loadPct: 0.87, note: "Primary strength indicator. Alt: trap-bar." },
-        { name: "Bulgarian Split Squat", sets: 3, reps: "6 ea", rest: "2 min", note: "Loaded single-leg." },
-        { name: "Hip Thrust", sets: 3, reps: "8", rest: "90s", note: "Glute power." },
-        { name: "Copenhagen Plank", sets: 3, reps: "20s ea", rest: "60s", note: "Adductors — fin-kick strength." },
-      ]},
-    },
-  },
-
-  p3: {
-    label: "Phase 3 — Power & Speed-Strength", months: "Months 5–7", color: "#e0a72a",
-    loadNote: "70–82% 1RM · max intent · contrast pairs",
-    goal: "Convert strength into explosive, repeatable power — bursting for the ball, winning grapples, fast direction changes. Peak repeated-sprint conditioning; progress to O₂/VHL breath (supervised in water).",
-    days: {
-      tue: { title: "Upper-Body Power (balanced) + recovery breath", focus: "power", duration: "60 min", items: [
-        { name: "Push Press", sets: 5, reps: "3", rest: "3 min", lift: "ohp", loadPct: 0.75, note: "Push power." },
-        { name: "Explosive Pull-Up", sets: 4, reps: "4", rest: "2.5 min", lift: "pullup", note: "Pull power — as fast as possible up." },
-        { name: "Speed Bench Press", sets: 4, reps: "3", rest: "2 min", lift: "bench", loadPct: 0.65, note: "Fast concentric, controlled down." },
-        { name: "Med-Ball Rotational Throw", sets: 3, reps: "6 ea", rest: "90s", note: "Hip-driven rotation — shots & battles." },
-        { name: "Chest-Supported Row", sets: 3, reps: "6", rest: "90s", note: "Pull (keeps push/pull balanced)." },
-      ]},
-      thu: { title: "Full-Body Power + RSA / VHL Conditioning", focus: "power", duration: "65 min", items: [
-        { name: "Hang Power Clean", sets: 4, reps: "3", rest: "3 min", note: "From the hang. Alt: DB snatch." },
-        { name: "Broad Jump / Box Jump", sets: 4, reps: "3", rest: "2 min", note: "Horizontal & vertical power." },
-        { name: "Trap-Bar Speed Pull", sets: 4, reps: "3", rest: "2.5 min", lift: "trap_bar", loadPct: 0.70, note: "~70% — move fast." },
-        { name: "Conditioning — Repeated-sprint (± VHL)", sets: 2, reps: "8×20 yd", rest: "3 min", quality: "conditioning", note: "Supervised only: some reps as exhale-hold (VHL) — NOT hyperventilation (Woorons)." },
-        { name: "Landmine Rotation", sets: 3, reps: "8 ea", rest: "90s", note: "Rotational power from the hips." },
-      ]},
-      fri: { title: "Lower-Body Power + core (+ calmness breath)", focus: "power", duration: "60 min", items: [
-        { name: "Jump Squat", sets: 4, reps: "4", rest: "2.5 min", note: "Explode concentrically. BB or BW." },
-        { name: "Front Squat (contrast)", sets: 4, reps: "3 heavy + 3 jumps", rest: "3 min", lift: "front_squat", loadPct: 0.80, note: "Heavy squat into jump squats." },
-        { name: "Single-Leg Box Jump", sets: 3, reps: "4 ea", rest: "90s", note: "Land softly. Alt: lateral bound." },
-        { name: "Romanian Deadlift (speed)", sets: 4, reps: "5", rest: "2 min", note: "Controlled down, fast up." },
-        { name: "Hollow-Body Hold", sets: 3, reps: "30s", rest: "60s", note: "Trunk rigidity." },
-      ]},
-    },
-  },
-
-  p4: {
-    label: "Phase 4 — Competition Peak & Maintenance", months: "Months 8–10", color: "#22b07d",
-    loadNote: "2 short gym sessions/wk · intensity high, volume low",
-    goal: "Show up fit and fresh. Gym drops to 2 short sessions; intensity stays high so strength/power hold. Sport performance and recovery for games take priority. Peak for tournaments here.",
-    peak: true,
-    days: {
-      tue: { title: "Full-Body Strength (40-min cap) + light breath", focus: "strength", duration: "40 min", items: [
-        { name: "Front Squat or Trap-Bar DL", sets: 4, reps: "4", rest: "2.5 min", lift: "front_squat", loadPct: 0.82, note: "Alternate weekly. Keep the loads." },
-        { name: "Bench Press or Overhead Press", sets: 4, reps: "4", rest: "2.5 min", lift: "bench", loadPct: 0.80, note: "Push — alternate weekly." },
-        { name: "Weighted Pull-Up", sets: 4, reps: "4", rest: "2.5 min", lift: "pullup", loadPct: 0.80, note: "Pull (balances the press)." },
-        { name: "Pallof Press or Ab Wheel", sets: 2, reps: "10", rest: "60s", note: "Core maintenance." },
-      ]},
-      thu: { title: "Power Maintenance + Sharpener (30-min cap)", focus: "power", duration: "30 min", items: [
-        { name: "Hang Power Clean or DB Snatch", sets: 3, reps: "3", rest: "2.5 min", note: "Speed & feel — not max effort." },
-        { name: "Box Jump / Jump Squat", sets: 3, reps: "4", rest: "90s", note: "Neural activation." },
-        { name: "Conditioning — Short sprint sharpener", sets: 4, reps: "15 yd", rest: "full", quality: "conditioning", note: "Full recovery — crisp, fast, no fatigue." },
-      ]},
-    },
-  },
-};
-
-/* ---- BLOCKS (mesocycles): 8 + 8 + 12 + 16 = 44 weeks → Jul 2026 → late May 2027.
- * goals = emphasis 0–3 across the four goals + recovery (drives Full-Plan dots). */
-const BLOCKS = [
-  { id: "p1", phase: "p1", weeks: 8,  goals: { strength: 2, endurance: 2, breath: 2, power: 1, recovery: 2 }, summary: PHASES.p1.goal },
-  { id: "p2", phase: "p2", weeks: 8,  goals: { strength: 3, endurance: 2, breath: 2, power: 2, recovery: 1 }, summary: PHASES.p2.goal },
-  { id: "p3", phase: "p3", weeks: 12, goals: { strength: 2, endurance: 3, breath: 3, power: 3, recovery: 1 }, summary: PHASES.p3.goal },
-  { id: "p4", phase: "p4", weeks: 16, goals: { strength: 2, endurance: 2, breath: 2, power: 2, recovery: 3 }, summary: PHASES.p4.goal },
+const WORKOUT_CATEGORIES = [
+  { id: "strength",     label: "Strength",            icon: "🏋️", focus: "strength" },
+  { id: "power",        label: "Power",               icon: "⚡",  focus: "power" },
+  { id: "cardio",       label: "Cardio",              icon: "🫀", focus: "endurance" },
+  { id: "conditioning", label: "Muscle Conditioning", icon: "🔁", focus: "conditioning" },
+  { id: "uwr",          label: "UWR",                 icon: "🤿", focus: "sport" },
+  { id: "def",          label: "DEF",                 icon: "🌊", focus: "breath" },
+  { id: "breath",       label: "Breath table",        icon: "🫁", focus: "breath", hidden: true },
 ];
 
-/* ---- Fixed in-water sessions (committed weekly schedule) ------------------ */
-const FIXED_SESSIONS = {
-  sunday: {
-    type: "inwater", fixed: true, focus: ["endurance", "breath"],
-    title: "In-Water — UTL + Deep End Fitness", duration: "~3.5 hr",
-    items: ["Underwater Torpedo League — 1.5 hr", "Deep End Fitness — 2 hr (supervised breath-hold conditioning)"],
-    notes: "Highest-load day and your primary in-water apnea + endurance work — log your best breath-hold here. Monday is full rest to absorb it.",
-  },
-  wednesday: {
-    type: "inwater", fixed: true, focus: ["endurance", "breath"], duration: "1 hr",
-    notes: "Alternates weekly between UTL and UWR (engine picks by week number).",
-  },
+const WORKOUT_TYPES = [
+  /* ---------------------------------------------------------------- STRENGTH */
+  { id: "strength_chest_triceps", category: "strength", label: "Chest & Triceps", logAs: "lifts",
+    title: "Strength — Chest & Triceps", duration: "60–70 min",
+    why: "Explosive upper-body pushes (chest pass, rotational shot-put) go first while you're fresh, then a heavy press for maximal strength, then hypertrophy-range pressing and triceps work. Rotational pushing mirrors shoving off opponents and driving the ball one-handed.",
+    items: [
+      { name: "Med-Ball Chest Pass", sets: 4, reps: "5", rest: "60s", kind: "power", note: "DYNAMIC — explosive two-hand pass into a wall; 3–5 kg ball. Max intent every rep." },
+      { name: "Med-Ball Rotational Shot-Put Throw", sets: 3, reps: "5 ea", rest: "60s", kind: "power", note: "ROTATIONAL — load the back hip, rotate and punch through. Chest + triceps + trunk." },
+      { name: "Bench Press", sets: 4, reps: "5", rest: "2.5–3 min", lift: "bench", loadPct: 0.80, kind: "main", note: "Primary press. Leave 1–2 reps in reserve." },
+      { name: "Incline DB Press", sets: 3, reps: "8–10", rest: "90s", kind: "accessory", note: "Upper-chest bias; full stretch." },
+      { name: "Weighted Dips", sets: 3, reps: "6–10", rest: "90s", kind: "accessory", note: "Chest + triceps. Bodyweight until 3×10 is easy, then add load." },
+      { name: "Cable Fly", sets: 2, reps: "12–15", rest: "60s", kind: "accessory", note: "Controlled stretch; squeeze across the midline." },
+      { name: "Overhead Triceps Extension", sets: 3, reps: "10–12", rest: "60s", kind: "accessory", note: "Long-head bias. Cable or DB." },
+      { name: "Triceps Rope Pushdown", sets: 2, reps: "12–15", rest: "45s", kind: "accessory", note: "Finisher — spread the rope at lockout." },
+    ] },
+  { id: "strength_legs", category: "strength", label: "Legs", logAs: "lifts",
+    title: "Strength — Legs", duration: "60–70 min",
+    why: "Vertical and rotational jumps first (fast, fresh), then a heavy squat, a hinge, single-leg strength, and adductor/calf work for fin kicking. The rotational jump trains the hip turn you use to change direction and spin off a defender.",
+    items: [
+      { name: "Box Jump", sets: 4, reps: "4", rest: "90s", kind: "power", note: "DYNAMIC — max height, land soft, step down. Quality over fatigue." },
+      { name: "180° Rotational Jump", sets: 3, reps: "4 ea way", rest: "60s", kind: "power", note: "ROTATIONAL — jump, turn 180° in the air, stick the landing. Hips and trunk drive the turn." },
+      { name: "Back Squat", sets: 4, reps: "5", rest: "3 min", lift: "squat", loadPct: 0.80, kind: "main", note: "Primary leg strength. Alt: front squat (~85% of these loads)." },
+      { name: "Romanian Deadlift", sets: 3, reps: "8", rest: "2 min", lift: "deadlift", loadPct: 0.60, kind: "main", note: "3-sec lowering; hamstrings and glutes." },
+      { name: "Bulgarian Split Squat", sets: 3, reps: "8 ea", rest: "90s", kind: "accessory", note: "Single-leg strength — UWR is played one leg at a time." },
+      { name: "Copenhagen Plank", sets: 3, reps: "20s ea", rest: "60s", kind: "core", note: "Adductors — fin-kick strength and groin resilience." },
+      { name: "Single-Leg Calf Raise", sets: 3, reps: "12 ea", rest: "45s", kind: "accessory", note: "Full stretch, 1-sec pause at top. Ankle stiffness for kicking." },
+    ] },
+  { id: "strength_back_biceps", category: "strength", label: "Back & Biceps", logAs: "lifts",
+    title: "Strength — Back & Biceps", duration: "60–70 min",
+    why: "Overhead slams and fast rotational woodchops first train the explosive pull-down and twist you use to rip the ball free; then heavy vertical and horizontal pulls, rear-delt health, and biceps/grip for ball security.",
+    items: [
+      { name: "Med-Ball Overhead Slam", sets: 4, reps: "6", rest: "60s", kind: "power", note: "DYNAMIC — lats drive the ball down as hard as possible." },
+      { name: "Cable Woodchop (fast, high-to-low)", sets: 3, reps: "6 ea", rest: "60s", kind: "power", note: "ROTATIONAL — explosive pull-and-rotate, controlled return. Alt: med-ball rotational throw." },
+      { name: "Weighted Pull-Up", sets: 4, reps: "5", rest: "2.5 min", lift: "pullup", loadPct: 0.80, kind: "main", note: "Primary vertical pull." },
+      { name: "Barbell Row", sets: 4, reps: "6", rest: "2 min", lift: "row", loadPct: 0.75, kind: "main", note: "Primary horizontal pull. Flat back, pull to the lower ribs." },
+      { name: "Single-Arm DB Row", sets: 3, reps: "10 ea", rest: "75s", kind: "accessory", note: "Fix left/right asymmetry; full stretch." },
+      { name: "Face Pull", sets: 3, reps: "15", rest: "45s", kind: "accessory", note: "Rear delts and rotator cuff — shoulder health." },
+      { name: "EZ-Bar Curl", sets: 3, reps: "8–10", rest: "60s", kind: "accessory", note: "Biceps strength." },
+      { name: "Hammer Curl", sets: 2, reps: "12", rest: "45s", kind: "accessory", note: "Brachioradialis and grip — holding the ball under contact." },
+    ] },
+
+  /* ------------------------------------------------------------------- POWER */
+  { id: "power_upper", category: "power", label: "Upper Body", logAs: "lifts",
+    title: "Power — Upper Body", duration: "45–55 min",
+    why: "Low reps, full rest, maximal intent. Contrast pairs (heavy-ish push press → plyometric push-up) use post-activation potentiation to boost the explosive set (Seitz & Haff, 2016). Push and pull power are balanced.",
+    items: [
+      { name: "Push Press", sets: 5, reps: "3", rest: "2.5 min", lift: "ohp", loadPct: 0.75, kind: "main", note: "Dip-drive — leg drive into a fast lockout." },
+      { name: "Plyometric Push-Up", sets: 4, reps: "5", rest: "90s", kind: "power", note: "Contrast with the push press: do these ~30s after each push-press set." },
+      { name: "Explosive Pull-Up", sets: 4, reps: "4", rest: "2 min", lift: "pullup", kind: "power", note: "As fast as possible up, 2-sec lower. Bodyweight or light load." },
+      { name: "Med-Ball Rotational Throw", sets: 3, reps: "5 ea", rest: "75s", kind: "power", note: "Hip-driven side throw into a wall — shots and battles." },
+      { name: "Speed Bench Press", sets: 4, reps: "3", rest: "90s", lift: "bench", loadPct: 0.60, kind: "power", note: "Fast concentric, controlled lowering." },
+      { name: "Chest-Supported Row", sets: 3, reps: "6", rest: "90s", kind: "accessory", note: "Explosive pull, slow lowering — keeps push/pull balanced." },
+    ] },
+  { id: "power_lower", category: "power", label: "Lower Body", logAs: "lifts",
+    title: "Power — Lower Body", duration: "45–55 min",
+    why: "Jumps, bounds and loaded jumps develop rate of force development — bursting off the bottom and accelerating to the ball. Plyometric programs of ~10 weeks, ≥15 sessions and combined jump types give the best vertical-jump gains (de Villarreal et al., 2009).",
+    items: [
+      { name: "Trap-Bar Jump", sets: 4, reps: "4", rest: "2 min", lift: "trap_bar", loadPct: 0.25, kind: "power", note: "Light load, max height. Land soft." },
+      { name: "Front Squat (contrast)", sets: 4, reps: "3", rest: "3 min", lift: "front_squat", loadPct: 0.80, kind: "main", note: "Pair with the broad jumps below ~30s later." },
+      { name: "Broad Jump", sets: 4, reps: "3", rest: "with squat", kind: "power", note: "Contrast set — horizontal power after the heavy squat." },
+      { name: "Lateral Bound", sets: 3, reps: "4 ea", rest: "75s", kind: "power", note: "Stick each landing for 2s — frontal-plane power." },
+      { name: "Single-Leg Box Jump", sets: 3, reps: "3 ea", rest: "75s", kind: "power", note: "Low box; land on the same leg." },
+      { name: "Kettlebell Swing", sets: 3, reps: "10", rest: "60s", kind: "power", note: "Hip snap; posterior-chain power." },
+    ] },
+  { id: "power_full", category: "power", label: "Full Body", logAs: "lifts",
+    title: "Power — Full Body", duration: "50–60 min",
+    why: "Triple-extension (clean), loaded jumps, throws and rotation — power that transfers through the whole chain, like a burst from the bottom into a two-handed ball battle.",
+    items: [
+      { name: "Hang Power Clean", sets: 5, reps: "3", rest: "2.5 min", kind: "power", note: "Technique first. Alt: DB snatch or KB swing." },
+      { name: "Box Jump", sets: 4, reps: "3", rest: "90s", kind: "power", note: "Max height, full reset between reps." },
+      { name: "Push Press", sets: 4, reps: "3", rest: "2 min", lift: "ohp", loadPct: 0.72, kind: "power", note: "Explosive push from the legs." },
+      { name: "Med-Ball Rotational Scoop Toss", sets: 3, reps: "5 ea", rest: "75s", kind: "power", note: "From a half-squat, rotate and throw — hips first." },
+      { name: "Trap-Bar Speed Pull", sets: 4, reps: "3", rest: "2 min", lift: "trap_bar", loadPct: 0.65, kind: "main", note: "~65% — move the bar as fast as possible." },
+      { name: "Landmine Rotation", sets: 3, reps: "6 ea", rest: "60s", kind: "core", note: "Rotational power from the hips; arms stay long." },
+    ] },
+
+  /* ------------------------------------------------------------------ CARDIO */
+  { id: "cardio_utl", category: "cardio", label: "UTL", logAs: "session",
+    title: "Cardio — UTL (Underwater Torpedo League)", duration: "60–90 min",
+    why: "Game play gives high-intensity, intermittent breath-hold work very similar to UWR. Count it as a HARD session in your weekly 80/20 split (Seiler, 2010).",
+    safety: "In-water breath-hold ONLY with attentive buddies/lifeguard — never alone; no hyperventilation.",
+    items: [
+      { name: "Warm-up swim", scheme: "10 min", kind: "drill", note: "Easy freestyle + fin kick; a few relaxed surface dives.",
+        alts: [{ name: "Easy fin kick on back", cue: "If shoulders are tired." }, { name: "Dry mobility + 200 yd easy swim", cue: "Short on pool time." }] },
+      { name: "Skills / passing", scheme: "15–20 min", kind: "drill", note: "Torpedo passing and catching, positioning, turns.",
+        alts: [{ name: "Partner passing on the surface", cue: "Lower apnea load." }, { name: "Underwater turns & spins", cue: "Agility + breath control." }] },
+      { name: "Game play / scrimmage", scheme: "30–60 min", kind: "conditioning", note: "Log total minutes and how it felt.",
+        alts: [{ name: "Fin-sprint intervals", cue: "If no game: 8–12 × 25 yd hard, 45s rest." }, { name: "Small-sided drills", cue: "2v2 / 3v3 keep-away." }] },
+      { name: "Cool-down", scheme: "5–10 min", kind: "drill", note: "Easy swim + slow nasal breathing to bring HR down." },
+    ] },
+  { id: "cardio_swim", category: "cardio", label: "Swimming", logAs: "session",
+    title: "Cardio — Swimming", duration: "40–60 min",
+    why: "Mostly easy aerobic volume with a short block of fast repeats builds the engine behind repeated sprints without adding much fatigue. Breathe on every stroke cycle — no hypoxic sets unless supervised.",
+    safety: "No breath-hold or hypoxic swimming alone. VHL (exhale-hold) sprints only with a coach/buddy watching.",
+    items: [
+      { name: "Warm-up", scheme: "300–400 yd", kind: "drill", note: "Easy freestyle, mix in backstroke and kick." },
+      { name: "Aerobic main set", scheme: "4 × 200 yd @ easy–moderate, 20s rest", kind: "conditioning", note: "Conversational effort (Zone 2).",
+        alts: [{ name: "Continuous 15–20 min swim", cue: "Steady, nasal-calm effort." }, { name: "8 × 100 yd with fins", cue: "Leg-dominant aerobic work for fin kicking." }, { name: "Deep-water running 20 min", cue: "Low-impact aerobic option." }] },
+      { name: "Speed set", scheme: "8 × 25 yd fast, 40s rest", kind: "conditioning", note: "Repeated-sprint ability — UWR-specific.",
+        alts: [{ name: "6 × 25 yd fin sprints", cue: "Max speed with fins." }, { name: "VHL sprints (supervised only)", cue: "4–6 × 25 yd breathing every 5th–7th stroke (Woorons)." }] },
+      { name: "Kick set", scheme: "6 × 50 yd fin kick", kind: "conditioning", note: "Fin-kick endurance; streamline on your back or front.",
+        alts: [{ name: "Vertical kicking", cue: "4 × 30s hands-up in the deep end." }, { name: "Kickboard flutter kick", cue: "No fins available." }] },
+      { name: "Cool-down", scheme: "200 yd easy", kind: "drill", note: "Relaxed, long exhales." },
+    ] },
+  { id: "cardio_run", category: "cardio", label: "Running", logAs: "session",
+    title: "Cardio — Running", duration: "30–50 min",
+    why: "Running adds aerobic volume out of the pool. Keep most runs easy (Zone 2) and use one interval session a week at most — the rest of your week already has plenty of high-intensity apnea work.",
+    items: [
+      { name: "Warm-up", scheme: "8–10 min", kind: "drill", note: "Easy jog + leg swings, A-skips, strides." },
+      { name: "Option A — Zone-2 run", scheme: "30–40 min", kind: "conditioning", note: "Conversational pace, nasal breathing if you can. Default choice.",
+        alts: [{ name: "Bike or rower Zone 2", cue: "Lower impact." }, { name: "Incline treadmill walk", cue: "Recovery-friendly aerobic work." }] },
+      { name: "Option B — Intervals", scheme: "6 × 3 min hard / 2 min easy", kind: "conditioning", note: "~85–90% max HR. Max once a week.",
+        alts: [{ name: "10 × 30s hill sprints, walk down", cue: "Power-endurance." }, { name: "Assault-bike 10 × 20s / 40s", cue: "Low-impact HIIT." }] },
+      { name: "Cool-down", scheme: "5 min", kind: "drill", note: "Easy jog/walk + calf and hip-flexor stretch." },
+    ] },
+
+  /* ------------------------------------------------------ MUSCLE CONDITIONING */
+  { id: "conditioning_circuit", category: "conditioning", label: "Circuit", logAs: "session",
+    title: "Muscle Conditioning — Circuit", duration: "30–40 min",
+    why: "High-intensity circuit training alternates muscle groups with short rest so heart rate stays high while each muscle recovers — muscular endurance and fitness in little time (Klika & Jordan, 2013). Repeating work under rising fatigue mimics late-game battles.",
+    items: [
+      { name: "Format", scheme: "40s work / 20s rest · 3–4 rounds · 90s between rounds", kind: "drill", note: "Go hard but keep good form. Log rounds completed." },
+      { name: "Kettlebell Swing", scheme: "40s", kind: "conditioning", note: "Posterior chain + heart rate." },
+      { name: "Push-Up", scheme: "40s", kind: "conditioning", note: "Chest/triceps endurance." },
+      { name: "Goblet Squat", scheme: "40s", kind: "conditioning", note: "Legs." },
+      { name: "Renegade Row", scheme: "40s", kind: "conditioning", note: "Back + anti-rotation core.",
+        alts: [{ name: "Inverted / Ring Row", cue: "Bodyweight pull." }, { name: "Band Row", cue: "No dumbbells needed." }] },
+      { name: "Reverse Lunge", scheme: "40s", kind: "conditioning", note: "Alternate legs — single-leg endurance." },
+      { name: "Med-Ball Slam", scheme: "40s", kind: "conditioning", note: "Full-body power endurance." },
+      { name: "Plank Shoulder Taps", scheme: "40s", kind: "conditioning", note: "Anti-rotation core.",
+        alts: [{ name: "Pallof Press", cue: "Standing anti-rotation." }, { name: "Dead Bug", cue: "Low-back friendly." }] },
+      { name: "Burpee", scheme: "40s", kind: "conditioning", note: "Finisher.",
+        alts: [{ name: "Mountain Climber", cue: "Lower impact." }, { name: "Jumping Jack", cue: "Easiest option." }, { name: "Row-erg sprint", cue: "No jumping." }] },
+    ] },
+
+  /* --------------------------------------------------------------------- UWR */
+  { id: "uwr", category: "uwr", label: "UWR", logAs: "session",
+    title: "UWR — Practice / Game", duration: "60–90 min",
+    why: "The sport itself — 3-D, intermittent, high-intensity contact under breath-hold (HR ~156 bpm, lactate ~7.9 mM in matches). It's both your hardest conditioning and your main apnea stimulus; count it as a HARD day.",
+    safety: "Never breath-hold alone in water. Surface at the urge to breathe; no hyperventilation between dives.",
+    items: [
+      { name: "Warm-up", scheme: "10 min", kind: "drill", note: "Easy swim, fin kick, a few relaxed dives to the bottom." },
+      { name: "Skills", scheme: "15–20 min", kind: "drill", note: "Passing, ball carries, tackles/turnovers, goal-keeping positioning.",
+        alts: [{ name: "Partner ball-strip drills", cue: "Grip and rotation under contact." }, { name: "Goalie positioning reps", cue: "Position-specific." }] },
+      { name: "Scrimmage / game", scheme: "30–60 min", kind: "conditioning", note: "Log total minutes and your role (goalie/forward).",
+        alts: [{ name: "Fin-sprint repeats", cue: "If no scrimmage: 8–16 × 25 yd hard, 45s rest." }, { name: "Small-sided games", cue: "2v2 / 3v3 — more touches." }] },
+      { name: "Cool-down", scheme: "5–10 min", kind: "drill", note: "Easy swim + recovery breathing on the surface." },
+    ] },
+
+  /* --------------------------------------------------------------------- DEF */
+  { id: "def", category: "def", label: "DEF", logAs: "session",
+    title: "DEF — Deep End Fitness", duration: "~2 hr",
+    why: "Supervised breath-hold conditioning — your safest place for in-water apnea, underwater carries, and VHL work. Record your best hold here.",
+    safety: "DEF work is ONLY done under the DEF coach's supervision with buddies — never repeat these drills alone.",
+    items: [
+      { name: "Breathe-up & dry warm-up", scheme: "10–15 min", kind: "drill", note: "Slow relaxed breathing — NOT hyperventilation." },
+      { name: "Water confidence / static holds", scheme: "per coach", kind: "drill", note: "Supervised statics; log your best.",
+        alts: [{ name: "Face-down floating holds", cue: "Easier relaxation option." }] },
+      { name: "Underwater carries / pushes", scheme: "per coach", kind: "conditioning", note: "Loaded work along the bottom — power under apnea." },
+      { name: "Dynamic apnea / VHL swims", scheme: "per coach", kind: "conditioning", note: "Progressive distances with full recovery between reps." },
+      { name: "Recovery breathing", scheme: "5–10 min", kind: "drill", note: "Recovery breaths (hook breathing) after each rep; calm finish." },
+    ] },
+
+  /* --------------------------------------------------------- BREATH (logged from the daily tables) */
+  { id: "breath_co2", category: "breath", label: "CO₂ table", logAs: "breath", title: "Breath — CO₂ table (dry)", items: [] },
+  { id: "breath_o2",  category: "breath", label: "O₂ table",  logAs: "breath", title: "Breath — O₂ table (dry)",  items: [] },
+];
+
+/* Log entries saved by older versions used coarse types — keep them readable. */
+const LEGACY_TYPE_LABELS = {
+  strength: { label: "Strength", focus: "strength" },
+  conditioning: { label: "Conditioning", focus: "conditioning" },
+  breath: { label: "Breath", focus: "breath" },
+  inwater: { label: "In-water", focus: "sport" },
+  recovery: { label: "Recovery", focus: "recovery" },
+  other: { label: "Other", focus: "recovery" },
 };
 
 /* =============================================================================
  * PROGRESSION / TESTING / DELOAD / INJURY / NUTRITION (Research tab)
  * ========================================================================== */
 const TESTING = [
-  { when: "Start of Phase 1", type: "Baseline", what: "Establish 3–5RM on Bench, Front Squat, Deadlift, Overhead Press, and Weighted Pull-Up. Record a dry breath-hold PB and a repeated-sprint benchmark." },
-  { when: "End of Phase 1", type: "Check", what: "Note load improvements; set Phase 2 percentages." },
-  { when: "End of Phase 2", type: "Max-strength test", what: "Re-test 1RM/3RM on the primary lifts — your strength peak before converting to power." },
-  { when: "End of Phase 3", type: "Power check", what: "Vertical jump, broad jump, max pull-ups in 30s, repeated-sprint test; re-test breath-hold." },
-  { when: "End of Phase 4", type: "Final", what: "Compare to baseline; plan the next training year." },
+  { when: "Now", type: "Baseline", what: "Establish 3–5RM on Bench, Back Squat, Deadlift, Overhead Press, and Weighted Pull-Up. Record a dry breath-hold PB and a repeated-sprint benchmark. Enter them in ⚙️ Settings." },
+  { when: "Every ~2 weeks", type: "Breath-hold", what: "Re-test your dry static PB when fresh and update it — the CO₂/O₂ tables rescale automatically." },
+  { when: "Every 6–8 weeks", type: "Strength & power check", what: "Re-test the main lifts (or estimate from logged sets — see Stats e1RM), plus vertical/broad jump and max pull-ups." },
+  { when: "4–6 weeks before Worlds", type: "Final check", what: "Last hard test; after that hold intensity and cut volume into the taper." },
 ];
 const PROGRESSION = [
-  { cat: "Compound lifts (push/pull/legs)", rule: "Add 2.5–5 kg (5–10 lb) when you hit all sets at the top of the rep range with good form." },
+  { cat: "Compound lifts", rule: "Add 5–10 lb when you hit all sets at the top of the rep range with good form." },
   { cat: "Single-leg work", rule: "Progress the variation before adding load (split squat → Bulgarian → step-up)." },
-  { cat: "Power / Olympic lifts", rule: "Prioritise speed and bar path; add load only when the lift looks identical to a lighter set." },
-  { cat: "Conditioning", rule: "Progress work:rest ratio and total reps before adding sessions. Keep top-end speed high." },
-  { cat: "Core", rule: "Progress duration first, then add resistance (vest/band)." },
-  { cat: "Breath-hold", rule: "Re-test PB every ~2 weeks. Progress CO₂ tables by shrinking rest; never chase a max hold when tired." },
+  { cat: "Power / plyometrics / throws", rule: "Every rep at max intent; stop the set when speed drops. Add load or height only when reps look as fast as before." },
+  { cat: "Cardio", rule: "Build easy volume first (~80% easy / ~20% hard). Progress intervals by reps or shorter rest before adding sessions." },
+  { cat: "Muscle-conditioning circuit", rule: "Add a round, then extend work to 45s / rest to 15s." },
+  { cat: "Breath tables", rule: "CO₂: shrink the starting rest by 5–10s once all rounds feel controlled. O₂: re-test PB rather than forcing longer holds." },
 ];
 const DELOAD = {
-  text: "A deload week is auto-inserted every 4th week of a block and at phase transitions. During a deload: drop 1 set per exercise, reduce loads ~20%, keep the same movements. Do not skip them — adaptation consolidates here.",
-  signs: "Unplanned deload triggers: persistent joint soreness, motivation loss, declining UWR performance, or disrupted sleep.",
+  text: "Every 4–6 weeks, take an easier week: about half the sets, ~20% lighter, same movements. Also cut volume 40–60% in the 1–2 weeks before a tournament while keeping intensity (NSCA tapering).",
+  signs: "Take one early if you notice persistent joint soreness, motivation loss, declining UWR performance, or disrupted sleep.",
 };
 const INJURY = [
   { issue: "Shoulder soreness", fix: "Reduce pressing volume for a week, keep pulling, add face pulls + external rotation, drop pull-up load ~30%." },
   { issue: "Lower-back tightness", fix: "Swap deadlifts for trap-bar or block RDLs; add hip-flexor + glute work." },
-  { issue: "Knee pain", fix: "Swap squats for split squats (less compressive); add terminal knee extensions." },
-  { issue: "General fatigue", fix: "Drop the Thursday session, add a rest day, keep Friday at reduced intensity." },
+  { issue: "Knee pain", fix: "Swap squats for split squats (less compressive); swap jumps for med-ball throws; add terminal knee extensions." },
+  { issue: "General fatigue", fix: "Log extra rest days, swap a power session for a Zone-2 swim, and skip breath tables until you feel fresh." },
 ];
 const NUTRITION = {
   prepost: [
     { when: "Pre-gym (60–90 min)", note: "Mixed meal: carbs + moderate protein (oats + eggs, or rice + chicken)." },
-    { when: "Pre-UWR (2 hr)", note: "Easy carbs + small protein; avoid high fat/fibre (banana + Greek yoghurt)." },
+    { when: "Pre-UWR / DEF (2 hr)", note: "Easy carbs + small protein; avoid high fat/fibre (banana + Greek yoghurt)." },
     { when: "Post-training (≤45 min)", note: "30–40 g protein + carbs to refill glycogen." },
-    { when: "Sunday (double day)", note: "+15–20% calories, carbs throughout, protein each meal." },
+    { when: "Double days", note: "+15–20% calories, carbs throughout, protein each meal." },
   ],
   recovery: [
     { factor: "Sleep", note: "7–9 hrs — the single biggest lever. Non-negotiable." },
     { factor: "Hydration", note: "3–4 L/day on training days (pool sweat is underestimated)." },
     { factor: "Protein", note: "1.8–2.2 g/kg bodyweight daily." },
-    { factor: "Creatine", note: "5 g/day — strong evidence for strength/power (esp. Phases 2–3)." },
+    { factor: "Creatine", note: "5 g/day — strong evidence for strength/power." },
     { factor: "Omega-3", note: "1–3 g EPA+DHA/day — joint/shoulder support." },
   ],
 };
@@ -464,26 +552,29 @@ const NUTRITION = {
 /* ---- Narrative for the Research tab --------------------------------------- */
 const PROTOCOL_TEXT = {
   overview: [
-    "Underwater rugby is a 3-D, intermittent, high-intensity contact sport. Match data show mean heart rates ~156 bpm (>80% max), blood lactate ~7.9 mM, and oxygen saturation falling to ~93% (sometimes <85%) during deep apnea actions — so it taxes the anaerobic-glycolytic and aerobic systems while you hold your breath under contact. That is the design brief.",
-    "This plan is built to develop all four of your goals — functional strength, endurance, recovery breath, and calmness — not just one. The two fixed in-water days (Sunday's UTL + Deep End, and Wednesday's UTL/UWR) already deliver a large sport-specific endurance and apnea stimulus; the three dryland days add balanced strength (pushing ≈ pulling), explosive power, targeted repeated-sprint and aerobic conditioning, and dry breath work. It draws on published UWR match physiology, water-polo and swimming S&C, NSCA periodization/tapering, freediving CO₂/O₂ tables, and Woorons' voluntary-hypoventilation research. The athlete's own strength protocol was one useful input, but strength here is deliberately balanced and conditioning/breath are first-class.",
-    "The macrocycle is four block-periodized phases — Anatomical Adaptation → Maximal Strength → Power & Speed-Strength → Competition Peak & Maintenance — with a short taper auto-inserted before each of the four tune-ups and a full taper into Worlds. Intensity is held while volume is cut 60–90% during tapers (NSCA); that is what produces the peak. Monday is a full rest day; Saturday is rest or a light technique swim.",
+    "Underwater rugby is a 3-D, intermittent, high-intensity contact sport. Match data show mean heart rates ~156 bpm (>80% max), blood lactate ~7.9 mM, and oxygen saturation falling to ~93% (sometimes <85%) during deep apnea actions — so it taxes the anaerobic and aerobic systems while you hold your breath under contact. That is the design brief.",
+    "Instead of a fixed calendar, the tracker gives you a research-based workout for each type of training — strength (chest & triceps, legs, back & biceps), power (upper, lower, full body), cardio (UTL, swimming, running), muscle-conditioning circuits, UWR and DEF — and you log whatever you did on a day. Days with nothing logged count as rest.",
+    "Every strength workout opens with dynamic and rotational power sets for the same body part (med-ball passes and shot-put throws for chest, jumps and rotational jumps for legs, slams and woodchops for back), done first while fresh. Heavy compound lifts follow for maximal strength, then accessory work for muscle and joint health.",
+    "Breath work is offered every day as a dry CO₂ table (recovery breathing) and a dry O₂ table (breath-hold capacity and calm), both scaled to your static PB. Choose one per session.",
   ],
   goalMapping: [
-    { goal: "Functional strength", how: "Balanced full-body lifting across the week — bench & overhead press matched with pull-ups & rows, plus front squats, deadlifts, single-leg work, and anti-rotation/anti-extension core and grip carries for a goalie. Expert UWR players out-produce novices in max force and power." },
-    { goal: "Endurance", how: "The Sunday (3.5 hr) and Wednesday (1 hr) in-water sessions are the aerobic/anaerobic engine; dryland adds a Zone-2 aerobic base (Phase 1) and repeated-sprint intervals (Phases 2–3) that mirror UWR's short, repeated, high-intensity efforts." },
-    { goal: "Recovery breath", how: "Dry CO₂ tolerance tables (solo-safe) on the Tuesday session desensitize the urge to breathe so you recover faster on the surface between dives. Higher CO₂ tolerance also lowers the panic response under exertion." },
-    { goal: "Calmness / breath-hold", how: "Box and diaphragmatic breathing (Friday), progressing to supervised O₂/VHL work in later phases, build composure and breath-hold capacity. Primary in-water apnea happens at Sunday's supervised Deep End session." },
+    { goal: "Functional strength", how: "The three strength splits cover push, pull, squat, hinge, single-leg and grip. Aim to log each about once or twice a week; expert UWR players out-produce novices in max force and power." },
+    { goal: "Power", how: "A power set opens every strength workout, plus dedicated upper / lower / full-body power sessions with contrast pairs, jumps, Olympic lifts and rotational throws." },
+    { goal: "Endurance", how: "UWR, UTL and DEF are the hard, sport-specific engine; easy swims and runs add aerobic base, and circuits build muscular endurance. Keep roughly 80% of cardio easy." },
+    { goal: "Recovery breath", how: "Dry CO₂ tables desensitize the urge to breathe so you recover faster on the surface between dives and panic less under exertion." },
+    { goal: "Calmness / breath-hold", how: "Dry O₂ tables and supervised DEF statics build breath-hold capacity and composure under hypoxia." },
   ],
   safety: [
     "NEVER breath-hold alone in water. Shallow-water (hypoxic) blackout gives no warning and is a leading cause of death in breath-hold sports — it can happen to fit swimmers at any depth (RLSS UK; NCBI StatPearls; American Red Cross).",
     "Never hyperventilate before a hold — it lowers CO₂, masks the urge to breathe, and is the key trigger for blackout. Take one normal breath before submerging and surface the moment you feel the urge.",
-    "In-water breath-hold / VHL / hypoxic work is for the SUPERVISED Sunday Deep End session (trained coach, attentive buddy, emergency plan) — progressive, adequate ≥2-min recoveries, limited underwater distance, and only when fresh (not after hard swims).",
-    "CO₂ tables done DRY (seated/lying) are safe alone. O₂ tables carry real blackout risk — keep them dry, or in-water only with a rescue-capable buddy, and cap the final hold at ~80% of PB. Never combine CO₂ and O₂ in one session; cap breath work at ~2–3×/week.",
+    "In-water breath-hold / VHL / hypoxic work belongs in SUPERVISED sessions (DEF coach, attentive buddy, emergency plan) — progressive, with ≥2-min recoveries, and only when fresh.",
+    "The daily CO₂ and O₂ tables are DRY (seated or lying down). CO₂ tables are safe alone. O₂ tables carry real blackout risk — keep them dry, never in water without a rescue-capable buddy, and cap the final hold at ~80% of PB. Don't do both tables back-to-back in one session.",
     "This is a research-informed template for an experienced athlete — not individualized medical or coaching advice. Adjust to how you feel and consult a professional for pain, injury, or medical conditions.",
   ],
 };
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { APP, ATHLETE_DEFAULTS, TOURNAMENTS, PRINCIPLES, REFERENCES, PHASES, BLOCKS, FIXED_SESSIONS,
-    WARMUP, TESTING, PROGRESSION, DELOAD, INJURY, NUTRITION, PROTOCOL_TEXT, makeCO2Table, makeO2Table, fmtTime };
+  module.exports = { APP, ATHLETE_DEFAULTS, TOURNAMENTS, PRINCIPLES, REFERENCES, WORKOUT_CATEGORIES, WORKOUT_TYPES, LEGACY_TYPE_LABELS,
+    WARMUP, TESTING, PROGRESSION, DELOAD, INJURY, NUTRITION, PROTOCOL_TEXT, BREATH_GUIDANCE, EXERCISE_ALTERNATIVES,
+    alternativesFor, makeCO2Table, makeO2Table, fmtTime };
 }

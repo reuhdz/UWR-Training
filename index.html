@@ -21,7 +21,7 @@
 
 <nav class="main-tabs" role="tablist" aria-label="Sections">
   <button class="tab-btn active" data-tab="workout" role="tab" aria-selected="true">🏋️ Workout</button>
-  <button class="tab-btn" data-tab="plan" role="tab" aria-selected="false">🗓️ Full Plan</button>
+  <button class="tab-btn" data-tab="library" role="tab" aria-selected="false">🗂️ Library</button>
   <button class="tab-btn" data-tab="stats" role="tab" aria-selected="false">📊 Stats</button>
   <button class="tab-btn" data-tab="research" role="tab" aria-selected="false">📚 Research</button>
 </nav>
@@ -42,21 +42,20 @@
       </div>
     </div>
 
-    <div id="block-banner" class="block-banner"></div>
     <div id="plan-view" class="plan-view"></div>
 
     <div class="log-section">
       <h2>📝 Workout Tracker</h2>
-      <p class="muted small">Log what you actually did. Pick a planned session to pre-fill it, or add a manual entry.</p>
+      <p class="muted small">Log what you actually did. Pick a workout type above to pre-fill it, or add a manual entry. Days with nothing logged count as rest.</p>
       <div id="log-form-host"></div>
       <h3 class="recent-title">Recent workouts</h3>
       <div id="recent-log"></div>
     </div>
   </section>
 
-  <!-- ============================ FULL PLAN ============================ -->
-  <section id="tab-plan" class="tab-panel" hidden role="tabpanel">
-    <div id="plan-overview" class="plan-overview"></div>
+  <!-- ============================ LIBRARY ============================ -->
+  <section id="tab-library" class="tab-panel" hidden role="tabpanel">
+    <div id="library-content" class="library"></div>
   </section>
 
   <!-- ============================ STATS ============================ -->
@@ -74,8 +73,9 @@
     <div id="stats-summary" class="stat-cards"></div>
     <div class="chart-card"><h3>💪 Strength — estimated 1RM trend</h3><div class="chart-wrap"><canvas id="chart-strength"></canvas></div><p class="muted small" id="strength-empty" hidden>Log some strength sets (weight × reps) to see this.</p></div>
     <div class="chart-card"><h3>🫁 Breath-hold — best per session</h3><div class="chart-wrap"><canvas id="chart-breath"></canvas></div><p class="muted small" id="breath-empty" hidden>Log a breath-hold time to see this.</p></div>
+    <div class="chart-card"><h3>🧩 Workouts by type</h3><div class="chart-wrap"><canvas id="chart-types"></canvas></div><p class="muted small" id="types-empty" hidden>Log a workout to see your mix of training types.</p></div>
     <div class="chart-card"><h3>🔥 Weekly training volume (sets)</h3><div class="chart-wrap"><canvas id="chart-volume"></canvas></div></div>
-    <div class="chart-card"><h3>✅ Consistency — sessions per week</h3><div class="chart-wrap"><canvas id="chart-consistency"></canvas></div></div>
+    <div class="chart-card"><h3>✅ Consistency — training days per week</h3><div class="chart-wrap"><canvas id="chart-consistency"></canvas></div></div>
   </section>
 
   <!-- ============================ RESEARCH ============================ -->
@@ -90,7 +90,7 @@
     <div class="modal-header"><h2>⚙️ Settings</h2><button id="settings-close" class="icon-btn" aria-label="Close">✕</button></div>
     <div class="modal-body">
       <h3>Estimated 1RM (lbs)</h3>
-      <p class="muted small">Used to suggest working weights. Update as you get stronger.</p>
+      <p class="muted small">Used to suggest working weights and scale the daily breath tables. Update as you get stronger.</p>
       <div class="settings-grid">
         <label>Squat<input type="number" id="set-squat" min="0" step="5" /></label>
         <label>Deadlift<input type="number" id="set-deadlift" min="0" step="5" /></label>
@@ -103,16 +103,6 @@
       </div>
       <button id="settings-save" class="primary-btn">Save</button>
       <span id="settings-status" class="save-status"></span>
-
-      <hr />
-      <h3>Unavailable days</h3>
-      <p class="muted small">Days you can't train. Each is auto-set to rest and its gym session is auto-rescheduled to the next open day (Saturday — Monday stays your rest day), looking ahead up to 2 weeks; if there's no open day it's skipped. Manual per-day changes always win.</p>
-      <div class="unavail-weekdays" id="unavail-weekdays"></div>
-      <div class="unavail-dates">
-        <label class="inline">Add a date <input type="date" id="unavail-date-input" /></label>
-        <button id="unavail-date-add" class="secondary-btn">＋ Add</button>
-      </div>
-      <ul class="unavail-list" id="unavail-date-list"></ul>
 
       <hr />
       <h3>Data</h3>
