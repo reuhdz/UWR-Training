@@ -51,9 +51,9 @@ Four JavaScript files plus vendored Chart.js load in a fixed order: `chart.umd.j
 | Key | Shape |
 |-----|-------|
 | `uwr_settings_v1` | `{ units, position, maxes{squat,deadlift,bench,ohp,row}, bodyweight, pullupAddedMax, breathHoldPB, theme }` |
-| `uwr_workout_log_v1` | `[{ id, date, type, title, status, exercises[{name, sets[{name?,weight,reps,rpe}]}], metrics{breathHoldSec,distanceYds,intervals,durationMin,rounds}, notes, createdAt }]` |
+| `uwr_workout_log_v1` | `[{ id, date, type, title, status, exercises[{name, planned?, sets[{weight,reps,rpe}]}], metrics{breathHoldSec,distanceYds,intervals,durationMin,rounds}, notes, createdAt }]` |
 
-`type` is a `WORKOUT_TYPES` id. A set's optional `name` is the alternative (or typed Other) actually done on that set; it is omitted when the set matches the exercise. Entries saved by older versions use coarse types (`strength`, `inwater`, …) and are labelled through `LEGACY_TYPE_LABELS`. A date with no entries is a rest day — rest is never stored.
+`type` is a `WORKOUT_TYPES` id. `name` is the movement actually done for every set of that exercise; `planned` is stored only when it differs (you swapped the whole block). Older logs may still have a per-set `name`. Entries saved by older versions use coarse types (`strength`, `inwater`, …) and are labelled through `LEGACY_TYPE_LABELS`. A date with no entries is a rest day — rest is never stored.
 
 ## Key logic
 

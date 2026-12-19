@@ -70,15 +70,19 @@ function sanitizeWorkout(w) {
 }
 function sanitizeExercise(e) {
   if (!e || !e.name) return null;
-  return {
-    name: String(e.name).slice(0, 80),
+  const name = String(e.name).slice(0, 80);
+  const planned = e.planned && String(e.planned).trim().slice(0, 80);
+  const out = {
+    name,
     sets: Array.isArray(e.sets) ? e.sets.map((s) => {
-      const out = { weight: numOrNull(s.weight), reps: numOrNull(s.reps), rpe: numOrNull(s.rpe) };
+      const set = { weight: numOrNull(s.weight), reps: numOrNull(s.reps), rpe: numOrNull(s.rpe) };
       const n = s.name && String(s.name).trim();
-      if (n && n !== e.name) out.name = n.slice(0, 80);
-      return out;
+      if (n && n !== name) set.name = n.slice(0, 80);
+      return set;
     }) : [],
   };
+  if (planned && planned !== name) out.planned = planned;
+  return out;
 }
 function sanitizeMetrics(m) {
   m = m || {};

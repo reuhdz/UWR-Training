@@ -344,7 +344,7 @@
       p.exercises = w.blocks.filter((b) => b.sets).map((b) => {
         const reps = parseInt(b.reps, 10); const wt = parseLoadWeight(b.load);
         const sets = []; for (let i = 0; i < Math.min(6, b.sets); i++) sets.push({ weight: wt || "", reps: isFinite(reps) ? reps : "", rpe: "" });
-        return { name: b.name, sets };
+        return { name: b.name, planned: b.name, sets };
       });
       if (!p.exercises.length) p.exercises = [emptyExercise()];
     } else if (w.logAs === "breath") {
@@ -398,56 +398,59 @@
     </form>`;
   }
   function metric(p, k) { return p.metrics && p.metrics[k] != null ? esc(p.metrics[k]) : ""; }
-  /* Per-set variation picker: each set can be the planned exercise, one of its
-   * alternatives, or "Other" (typed in). Stored as set.name only when it differs
-   * from the exercise name. */
+  /* One dropdown per exercise block: planned movement, its alternatives, or
+   * Other. Picking an alt applies to every set of that exercise (e.g. all 4×6). */
   const OTHER_EXERCISE = "__other__";
   function uniq(list) { return Array.from(new Set(list)); }
-  function swapNames(typeId, exName) {
-    if (!exName) return [];
+  function swapNames(typeId, plannedName) {
+    if (!plannedName) return [];
     const t = workoutType(typeId);
-    const it = t ? t.items.find((i) => i.name === exName) : null;
-    const alts = it && it.alts ? it.alts : (alternativesFor(exName) || {}).alts || [];
-    return uniq(alts.map((a) => a.name)).filter((n) => n !== exName);
+    const it = t ? t.items.find((i) => i.name === plannedName) : null;
+    const alts = it && it.alts ? it.alts : (alternativesFor(plannedName) || {}).alts || [];
+    return uniq(alts.map((a) => a.name)).filter((n) => n !== plannedName);
   }
-  function variationHTML(exName, typeId, setName) {
-    const alts = swapNames(typeId, exName);
-    const planned = !!(workoutType(typeId) || { items: [] }).items.find((i) => i.name === exName);
-    const custom = !!setName && setName !== exName && !alts.includes(setName);
-    const opts = [`<option value="">${esc(exName ? exName + (planned ? " (planned)" : "") : "Same as exercise")}</option>`]
-      .concat(alts.map((n) => `<option value="${esc(n)}" ${n === setName ? "selected" : ""}>${esc(n)}</option>`))
-      .concat(`<option value="${OTHER_EXERCISE}" ${custom ? "selected" : ""}>Other (type it in)…</option>`);
-    return `<select class="s-var-select" aria-label="Exercise done for this set">${opts.join("")}</select>
-      <input type="text" class="s-var-input" value="${custom ? esc(setName) : ""}" placeholder="Type the exercise you did" ${custom ? "" : "hidden"} />`;
+  function readExerciseName(item) {
+    const sel = $(".ex-name-select", item);
+    if (!sel) return ($(".ex-name-input", item) || {}).value.trim();
+    return (sel.value === OTHER_EXERCISE ? $(".ex-name-input", item).value : sel.value).trim();
   }
-  function readSetName(row) {
-    const sel = row.querySelector(".s-var-select");
-    if (!sel || !sel.value) return "";
-    return sel.value === OTHER_EXERCISE ? row.querySelector(".s-var-input").value.trim() : sel.value;
+  function exerciseNameHTML(ex, typeId) {
+    const planned = ex.planned || ex.name || "";
+    const done = ex.name || "";
+    const alts = swapNames(typeId, planned);
+    if (!planned && !alts.length) {
+      return `<input type="text" class="ex-name-input" value="${esc(done)}" placeholder="Exercise name" />`;
+    }
+    const names = uniq([planned].concat(alts));
+    const isOther = !!done && !names.includes(done);
+    const opts = names.map((n) => `<option value="${esc(n)}" ${!isOther && n === done ? "selected" : ""}>${esc(n)}${n === planned ? " (planned)" : ""}</option>`);
+    opts.push(`<option value="${OTHER_EXERCISE}" ${isOther ? "selected" : ""}>Other (type it in)…</option>`);
+    const nSets = (ex.sets && ex.sets.length) || 0;
+    return `<div class="ex-name-pick">
+      <input type="hidden" class="ex-planned" value="${esc(planned)}" />
+      <select class="ex-name-select" aria-label="Exercise done for all sets">${opts.join("")}</select>
+      <input type="text" class="ex-name-input" value="${isOther ? esc(done) : ""}" placeholder="Type the exercise you did" ${isOther ? "" : "hidden"} />
+      <div class="muted small ex-all-sets">Applies to all ${nSets || ""} set${nSets === 1 ? "" : "s"} below</div>
+    </div>`;
   }
   function exerciseHTML(ex, idx, typeId) {
     return `<div class="exlog-item" data-ex="${idx}">
-      <div class="exlog-head"><input type="text" class="ex-name-input" value="${esc(ex.name || "")}" placeholder="Exercise name" /><button type="button" class="mini-btn remove" data-remove-ex="${idx}">✕</button></div>
+      <div class="exlog-head">${exerciseNameHTML(ex, typeId)}<button type="button" class="mini-btn remove" data-remove-ex="${idx}">✕</button></div>
       <div class="set-rows">
-        <div class="set-row set-head"><span class="set-n"></span><span class="muted small s-var">exercise done</span><span class="muted small" title="External / added load only — not bodyweight. Leave blank for pure bodyweight moves (e.g. box jumps).">weight</span><span class="muted small">reps</span><span class="muted small" title="Rate of Perceived Exertion, 1–10. 10 = max effort (no reps left); 8 = ~2 reps in reserve.">RPE</span><span></span></div>
-        ${(ex.sets && ex.sets.length ? ex.sets : [{}]).map((st, si) => setRowHTML(st, si, ex.name, typeId)).join("")}
+        <div class="set-row set-head"><span class="set-n"></span><span class="muted small" title="External / added load only — not bodyweight. Leave blank for pure bodyweight moves (e.g. box jumps).">weight</span><span class="muted small">reps</span><span class="muted small" title="Rate of Perceived Exertion, 1–10. 10 = max effort (no reps left); 8 = ~2 reps in reserve.">RPE</span><span></span></div>
+        ${(ex.sets && ex.sets.length ? ex.sets : [{}]).map((st, si) => setRowHTML(st, si)).join("")}
       </div>
       <button type="button" class="mini-btn" data-add-set="${idx}" style="margin-top:6px">＋ set</button>
     </div>`;
   }
-  function setRowHTML(st, si, exName, typeId) {
+  function setRowHTML(st, si) {
     return `<div class="set-row" data-set="${si}">
       <span class="set-n">${si + 1}</span>
-      <div class="s-var">${variationHTML(exName, typeId, st.name)}</div>
       <input type="number" class="s-weight" value="${st.weight != null ? esc(st.weight) : ""}" step="5" min="0" placeholder="added wt" title="Added / external load only — not bodyweight. Leave blank for pure bodyweight moves." />
       <input type="number" class="s-reps" value="${st.reps != null ? esc(st.reps) : ""}" min="0" placeholder="reps" />
       <input type="number" class="s-rpe" value="${st.rpe != null ? esc(st.rpe) : ""}" min="1" max="10" step="0.5" placeholder="1–10" title="Rate of Perceived Exertion, 1–10. 10 = max effort (0 reps left); 8 = ~2 reps in reserve." />
       <button type="button" class="mini-btn remove" data-remove-set="${si}">✕</button>
     </div>`;
-  }
-  function refreshVariations(item, typeId) {
-    const exName = $(".ex-name-input", item).value.trim();
-    $$(".set-row[data-set]", item).forEach((row) => { row.querySelector(".s-var").innerHTML = variationHTML(exName, typeId, readSetName(row)); });
   }
 
   function wireLogForm() {
@@ -464,11 +467,10 @@
       prevType = typeSel.value;
     });
     form.addEventListener("change", (e) => {
-      const nameIn = e.target.closest(".exlog-head .ex-name-input");
-      if (nameIn) { refreshVariations(nameIn.closest(".exlog-item"), typeSel.value); return; }
-      const sel = e.target.closest(".s-var-select");
+      const sel = e.target.closest(".ex-name-select");
       if (!sel) return;
-      const input = sel.parentElement.querySelector(".s-var-input");
+      const item = sel.closest(".exlog-item");
+      const input = $(".ex-name-input", item);
       input.hidden = sel.value !== OTHER_EXERCISE;
       if (!input.hidden) input.focus();
     });
@@ -476,9 +478,8 @@
       const addSet = e.target.closest("[data-add-set]");
       if (addSet) {
         const item = addSet.closest(".exlog-item"); const rows = $(".set-rows", item);
-        const prev = Array.from(rows.querySelectorAll(".set-row[data-set]")).pop();
         const n = rows.querySelectorAll(".set-row[data-set]").length;
-        rows.insertAdjacentHTML("beforeend", setRowHTML({ name: prev ? readSetName(prev) : "" }, n, $(".ex-name-input", item).value.trim(), typeSel.value));
+        rows.insertAdjacentHTML("beforeend", setRowHTML({}, n));
         reindexSets(item); return;
       }
       const rmSet = e.target.closest("[data-remove-set]");
@@ -489,19 +490,22 @@
     $("#cancel-log").addEventListener("click", () => { state.editingId = null; renderLogFormHost(null); });
     form.addEventListener("submit", (e) => { e.preventDefault(); saveLogForm(form); });
   }
-  function reindexSets(item) { $$(".set-row[data-set]", item).forEach((r, i) => { r.dataset.set = i; r.querySelector(".set-n").textContent = i + 1; }); }
+  function reindexSets(item) {
+    const rows = $$(".set-row[data-set]", item);
+    rows.forEach((r, i) => { r.dataset.set = i; r.querySelector(".set-n").textContent = i + 1; });
+    const note = $(".ex-all-sets", item);
+    if (note) note.textContent = `Applies to all ${rows.length} set${rows.length === 1 ? "" : "s"} below`;
+  }
 
   function saveLogForm(form) {
     const fd = new FormData(form);
     const exercises = $$("#exercise-log .exlog-item").map((item) => {
-      const name = $(".ex-name-input", item).value.trim();
-      const sets = $$(".set-row[data-set]", item).map((r) => {
-        const set = { weight: r.querySelector(".s-weight").value, reps: r.querySelector(".s-reps").value, rpe: r.querySelector(".s-rpe").value };
-        const variation = readSetName(r);
-        if (variation && variation !== name) set.name = variation;
-        return set;
-      }).filter((s) => s.weight !== "" || s.reps !== "");
-      return name ? { name, sets } : null;
+      const name = readExerciseName(item);
+      const planned = (($(".ex-planned", item) || {}).value || "").trim();
+      const sets = $$(".set-row[data-set]", item).map((r) => ({
+        weight: r.querySelector(".s-weight").value, reps: r.querySelector(".s-reps").value, rpe: r.querySelector(".s-rpe").value,
+      })).filter((s) => s.weight !== "" || s.reps !== "");
+      return name ? { name, planned: planned && planned !== name ? planned : undefined, sets } : null;
     }).filter(Boolean);
     const type = fd.get("type");
     const workout = {

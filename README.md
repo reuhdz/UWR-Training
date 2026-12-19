@@ -60,10 +60,10 @@ the same body part**, done first while fresh:
 - **Month view:** a calendar with an icon per logged workout. Tap a day to open it.
 - **Tracker:** record weight / reps / RPE per set, plus duration, distance,
   rounds and best breath-hold. Edit or delete any entry.
-  - Each **set** has an **exercise-done dropdown**: the planned movement
-    (marked *planned*), its alternatives, and **Other (type it in)…**. Did a
-    swap on some sets? Pick it on those sets instead of typing. New sets copy
-    the previous set's choice.
+  - Each exercise has one **dropdown** (planned movement, its alternatives, and
+    **Other**). Picking an alternative applies to **all sets** of that exercise
+    — e.g. swap Med-Ball Slam 4×6 for Landmine Rotation and all four sets log
+    as Landmine Rotation.
   - **Weight = *added / external* load only** — not bodyweight. Leave it blank
     for bodyweight moves.
   - **RPE (1–10):** 10 = max effort / 0 reps left, 8 ≈ 2 reps in reserve.
