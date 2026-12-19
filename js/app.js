@@ -398,68 +398,65 @@
     </form>`;
   }
   function metric(p, k) { return p.metrics && p.metrics[k] != null ? esc(p.metrics[k]) : ""; }
-  /* Exercise-name picker: the planned movement plus its alternatives, or every
-   * movement in the workout type when adding a new exercise, plus "Other". */
+  /* Per-set variation picker: each set can be the planned exercise, one of its
+   * alternatives, or "Other" (typed in). Stored as set.name only when it differs
+   * from the exercise name. */
   const OTHER_EXERCISE = "__other__";
-  function itemAltNames(it) { return (it.alts || (alternativesFor(it.name) || {}).alts || []).map((a) => a.name); }
   function uniq(list) { return Array.from(new Set(list)); }
-  function exerciseChoices(typeId, name) {
+  function swapNames(typeId, exName) {
+    if (!exName) return [];
     const t = workoutType(typeId);
-    const items = t ? t.items.filter((it) => it.sets) : [];
-    const all = items.map((it) => ({ label: it.name, planned: it.name, names: uniq([it.name].concat(itemAltNames(it))) }));
-    if (!name) return all;
-    const hit = all.find((g) => g.names.includes(name));
-    if (hit) return [{ label: null, planned: hit.planned, names: hit.names }];
-    if (all.length) return all;
-    const g = alternativesFor(name);
-    if (g) return [{ label: null, planned: null, names: uniq([name].concat(g.alts.map((a) => a.name))) }];
-    return all;
+    const it = t ? t.items.find((i) => i.name === exName) : null;
+    const alts = it && it.alts ? it.alts : (alternativesFor(exName) || {}).alts || [];
+    return uniq(alts.map((a) => a.name)).filter((n) => n !== exName);
   }
-  function exerciseNameHTML(ex, typeId) {
-    const name = ex.name || "";
-    const groups = exerciseChoices(typeId, name);
-    if (!groups.length) return `<input type="text" class="ex-name-input" value="${esc(name)}" placeholder="Exercise name" />`;
-    const isOther = !!name && !groups.some((g) => g.names.includes(name));
-    let picked = false;
-    const opt = (n, planned) => {
-      const sel = !picked && n === name; if (sel) picked = true;
-      return `<option value="${esc(n)}" ${sel ? "selected" : ""}>${esc(n)}${n === planned && !groups[0].label ? " (planned)" : ""}</option>`;
-    };
-    const body = groups.map((g) => g.label
-      ? `<optgroup label="${esc(g.label)}">${g.names.map((n) => opt(n, g.planned)).join("")}</optgroup>`
-      : g.names.map((n) => opt(n, g.planned)).join("")).join("");
-    return `<div class="ex-name-pick">
-      <select class="ex-name-select" aria-label="Exercise">${name ? "" : `<option value="" selected disabled>Choose an exercise…</option>`}${body}<option value="${OTHER_EXERCISE}" ${isOther ? "selected" : ""}>Other (type it in)…</option></select>
-      <input type="text" class="ex-name-input" value="${isOther ? esc(name) : ""}" placeholder="Type the exercise you did" ${isOther ? "" : "hidden"} />
-    </div>`;
+  function variationHTML(exName, typeId, setName) {
+    const alts = swapNames(typeId, exName);
+    const planned = !!(workoutType(typeId) || { items: [] }).items.find((i) => i.name === exName);
+    const custom = !!setName && setName !== exName && !alts.includes(setName);
+    const opts = [`<option value="">${esc(exName ? exName + (planned ? " (planned)" : "") : "Same as exercise")}</option>`]
+      .concat(alts.map((n) => `<option value="${esc(n)}" ${n === setName ? "selected" : ""}>${esc(n)}</option>`))
+      .concat(`<option value="${OTHER_EXERCISE}" ${custom ? "selected" : ""}>Other (type it in)…</option>`);
+    return `<select class="s-var-select" aria-label="Exercise done for this set">${opts.join("")}</select>
+      <input type="text" class="s-var-input" value="${custom ? esc(setName) : ""}" placeholder="Type the exercise you did" ${custom ? "" : "hidden"} />`;
+  }
+  function readSetName(row) {
+    const sel = row.querySelector(".s-var-select");
+    if (!sel || !sel.value) return "";
+    return sel.value === OTHER_EXERCISE ? row.querySelector(".s-var-input").value.trim() : sel.value;
   }
   function exerciseHTML(ex, idx, typeId) {
     return `<div class="exlog-item" data-ex="${idx}">
-      <div class="exlog-head">${exerciseNameHTML(ex, typeId)}<button type="button" class="mini-btn remove" data-remove-ex="${idx}">✕</button></div>
+      <div class="exlog-head"><input type="text" class="ex-name-input" value="${esc(ex.name || "")}" placeholder="Exercise name" /><button type="button" class="mini-btn remove" data-remove-ex="${idx}">✕</button></div>
       <div class="set-rows">
-        <div class="set-row"><span class="set-n"></span><span class="muted small" title="External / added load only — not bodyweight. Leave blank for pure bodyweight moves (e.g. box jumps).">weight</span><span class="muted small">reps</span><span class="muted small" title="Rate of Perceived Exertion, 1–10. 10 = max effort (no reps left); 8 = ~2 reps in reserve.">RPE</span><span></span></div>
-        ${(ex.sets || [{}]).map((st, si) => setRowHTML(st, si)).join("")}
+        <div class="set-row set-head"><span class="set-n"></span><span class="muted small s-var">exercise done</span><span class="muted small" title="External / added load only — not bodyweight. Leave blank for pure bodyweight moves (e.g. box jumps).">weight</span><span class="muted small">reps</span><span class="muted small" title="Rate of Perceived Exertion, 1–10. 10 = max effort (no reps left); 8 = ~2 reps in reserve.">RPE</span><span></span></div>
+        ${(ex.sets && ex.sets.length ? ex.sets : [{}]).map((st, si) => setRowHTML(st, si, ex.name, typeId)).join("")}
       </div>
       <button type="button" class="mini-btn" data-add-set="${idx}" style="margin-top:6px">＋ set</button>
     </div>`;
   }
-  function setRowHTML(st, si) {
+  function setRowHTML(st, si, exName, typeId) {
     return `<div class="set-row" data-set="${si}">
       <span class="set-n">${si + 1}</span>
+      <div class="s-var">${variationHTML(exName, typeId, st.name)}</div>
       <input type="number" class="s-weight" value="${st.weight != null ? esc(st.weight) : ""}" step="5" min="0" placeholder="added wt" title="Added / external load only — not bodyweight. Leave blank for pure bodyweight moves." />
       <input type="number" class="s-reps" value="${st.reps != null ? esc(st.reps) : ""}" min="0" placeholder="reps" />
       <input type="number" class="s-rpe" value="${st.rpe != null ? esc(st.rpe) : ""}" min="1" max="10" step="0.5" placeholder="1–10" title="Rate of Perceived Exertion, 1–10. 10 = max effort (0 reps left); 8 = ~2 reps in reserve." />
       <button type="button" class="mini-btn remove" data-remove-set="${si}">✕</button>
     </div>`;
   }
+  function refreshVariations(item, typeId) {
+    const exName = $(".ex-name-input", item).value.trim();
+    $$(".set-row[data-set]", item).forEach((row) => { row.querySelector(".s-var").innerHTML = variationHTML(exName, typeId, readSetName(row)); });
+  }
 
   function wireLogForm() {
     const form = $("#log-form");
+    const typeSel = form.elements.type, titleIn = form.elements.title;
     $("#add-exercise").addEventListener("click", () => {
       const host = $("#exercise-log"); const idx = host.children.length;
-      host.insertAdjacentHTML("beforeend", exerciseHTML(emptyExercise(), idx, form.elements.type.value));
+      host.insertAdjacentHTML("beforeend", exerciseHTML(emptyExercise(), idx, typeSel.value));
     });
-    const typeSel = form.elements.type, titleIn = form.elements.title;
     let prevType = typeSel.value;
     typeSel.addEventListener("change", () => {
       const prevTitle = (workoutType(prevType) || {}).title || "";
@@ -467,15 +464,23 @@
       prevType = typeSel.value;
     });
     form.addEventListener("change", (e) => {
-      const sel = e.target.closest(".ex-name-select");
+      const nameIn = e.target.closest(".exlog-head .ex-name-input");
+      if (nameIn) { refreshVariations(nameIn.closest(".exlog-item"), typeSel.value); return; }
+      const sel = e.target.closest(".s-var-select");
       if (!sel) return;
-      const input = sel.parentElement.querySelector(".ex-name-input");
+      const input = sel.parentElement.querySelector(".s-var-input");
       input.hidden = sel.value !== OTHER_EXERCISE;
       if (!input.hidden) input.focus();
     });
     form.addEventListener("click", (e) => {
       const addSet = e.target.closest("[data-add-set]");
-      if (addSet) { const item = addSet.closest(".exlog-item"); const rows = $(".set-rows", item); const n = rows.querySelectorAll(".set-row[data-set]").length; rows.insertAdjacentHTML("beforeend", setRowHTML({}, n)); reindexSets(item); return; }
+      if (addSet) {
+        const item = addSet.closest(".exlog-item"); const rows = $(".set-rows", item);
+        const prev = Array.from(rows.querySelectorAll(".set-row[data-set]")).pop();
+        const n = rows.querySelectorAll(".set-row[data-set]").length;
+        rows.insertAdjacentHTML("beforeend", setRowHTML({ name: prev ? readSetName(prev) : "" }, n, $(".ex-name-input", item).value.trim(), typeSel.value));
+        reindexSets(item); return;
+      }
       const rmSet = e.target.closest("[data-remove-set]");
       if (rmSet) { const item = rmSet.closest(".exlog-item"); rmSet.closest(".set-row").remove(); reindexSets(item); return; }
       const rmEx = e.target.closest("[data-remove-ex]");
@@ -489,11 +494,13 @@
   function saveLogForm(form) {
     const fd = new FormData(form);
     const exercises = $$("#exercise-log .exlog-item").map((item) => {
-      const sel = $(".ex-name-select", item);
-      const name = (sel && sel.value !== OTHER_EXERCISE ? sel.value : $(".ex-name-input", item).value).trim();
-      const sets = $$(".set-row[data-set]", item).map((r) => ({
-        weight: r.querySelector(".s-weight").value, reps: r.querySelector(".s-reps").value, rpe: r.querySelector(".s-rpe").value,
-      })).filter((s) => s.weight !== "" || s.reps !== "");
+      const name = $(".ex-name-input", item).value.trim();
+      const sets = $$(".set-row[data-set]", item).map((r) => {
+        const set = { weight: r.querySelector(".s-weight").value, reps: r.querySelector(".s-reps").value, rpe: r.querySelector(".s-rpe").value };
+        const variation = readSetName(r);
+        if (variation && variation !== name) set.name = variation;
+        return set;
+      }).filter((s) => s.weight !== "" || s.reps !== "");
       return name ? { name, sets } : null;
     }).filter(Boolean);
     const type = fd.get("type");
@@ -536,9 +543,14 @@
     const bits = [];
     (w.exercises || []).forEach((ex) => {
       if (!ex.sets || !ex.sets.length) { bits.push(esc(ex.name)); return; }
-      const best = ex.sets.reduce((a, s) => (s.weight && s.reps && e1RM(s.weight, s.reps) > a.e ? { e: e1RM(s.weight, s.reps), s } : a), { e: 0, s: null });
-      const top = best.s ? `${best.s.weight}×${best.s.reps}` : `${ex.sets.length} sets`;
-      bits.push(`${esc(ex.name)} <span class="muted">${top}</span>`);
+      const groups = {};
+      ex.sets.forEach((s) => { const n = s.name || ex.name; (groups[n] = groups[n] || []).push(s); });
+      Object.keys(groups).forEach((n) => {
+        const sets = groups[n];
+        const best = sets.reduce((a, s) => (s.weight && s.reps && e1RM(s.weight, s.reps) > a.e ? { e: e1RM(s.weight, s.reps), s } : a), { e: 0, s: null });
+        const top = best.s ? `${best.s.weight}×${best.s.reps}` : `${sets.length} set${sets.length === 1 ? "" : "s"}`;
+        bits.push(`${esc(n)} <span class="muted">${top}</span>`);
+      });
     });
     if (w.metrics) {
       if (w.metrics.breathHoldSec) bits.push(`🫁 ${fmtTime(w.metrics.breathHoldSec)}`);
@@ -578,7 +590,9 @@
       restDays = Math.max(0, diffDays(from, todayISO()) + 1 - trainingDays.size);
     }
     let bestBreath = 0; all.forEach((w) => { if (w.metrics && w.metrics.breathHoldSec > bestBreath) bestBreath = w.metrics.breathHoldSec; });
-    let bestSquat = 0; all.forEach((w) => (w.exercises || []).forEach((ex) => { if (/squat/i.test(ex.name)) (ex.sets || []).forEach((s) => { if (s.weight && s.reps) bestSquat = Math.max(bestSquat, e1RM(s.weight, s.reps)); }); }));
+    let bestSquat = 0; all.forEach((w) => (w.exercises || []).forEach((ex) => (ex.sets || []).forEach((s) => {
+      if ((s.weight && s.reps) && /squat/i.test(s.name || ex.name)) bestSquat = Math.max(bestSquat, e1RM(s.weight, s.reps));
+    })));
     const cards = [
       { v: all.length, l: "Workouts logged" },
       { v: trainingDays.size, l: "Training days" },
@@ -612,12 +626,16 @@
     const series = {};
     all.slice().sort((a, b) => a.date < b.date ? -1 : 1).forEach((w) => {
       (w.exercises || []).forEach((ex) => {
-        const lift = TRACKED_LIFTS.find((L) => L.match.some((n) => n.toLowerCase() === ex.name.toLowerCase()));
-        if (!lift) return;
-        let best = 0; (ex.sets || []).forEach((s) => { if (s.weight && s.reps) best = Math.max(best, e1RM(s.weight, s.reps)); });
-        if (!best) return;
-        series[lift.label] = series[lift.label] || {};
-        series[lift.label][w.date] = Math.max(series[lift.label][w.date] || 0, best);
+        (ex.sets || []).forEach((s) => {
+          if (!s.weight || !s.reps) return;
+          const done = s.name || ex.name;
+          const lift = TRACKED_LIFTS.find((L) => L.match.some((n) => n.toLowerCase() === done.toLowerCase()))
+            || TRACKED_LIFTS.find((L) => L.match.some((n) => n.toLowerCase() === (ex.name || "").toLowerCase()));
+          if (!lift) return;
+          const e = e1RM(s.weight, s.reps);
+          series[lift.label] = series[lift.label] || {};
+          series[lift.label][w.date] = Math.max(series[lift.label][w.date] || 0, e);
+        });
       });
     });
     const labels = Array.from(new Set(Object.values(series).flatMap((o) => Object.keys(o)))).sort();

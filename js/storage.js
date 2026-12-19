@@ -72,11 +72,12 @@ function sanitizeExercise(e) {
   if (!e || !e.name) return null;
   return {
     name: String(e.name).slice(0, 80),
-    sets: Array.isArray(e.sets) ? e.sets.map((s) => ({
-      weight: numOrNull(s.weight),
-      reps: numOrNull(s.reps),
-      rpe: numOrNull(s.rpe),
-    })) : [],
+    sets: Array.isArray(e.sets) ? e.sets.map((s) => {
+      const out = { weight: numOrNull(s.weight), reps: numOrNull(s.reps), rpe: numOrNull(s.rpe) };
+      const n = s.name && String(s.name).trim();
+      if (n && n !== e.name) out.name = n.slice(0, 80);
+      return out;
+    }) : [],
   };
 }
 function sanitizeMetrics(m) {
