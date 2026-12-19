@@ -13,7 +13,7 @@
 
 const APP = {
   name: "UWR Training Tracker",
-  version: "0.5.1",
+  version: "0.5.2",
 };
 
 /* ---- Athlete baseline (editable in Settings; these are seed defaults) -------

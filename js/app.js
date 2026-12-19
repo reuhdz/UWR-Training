@@ -446,7 +446,7 @@
   function setRowHTML(st, si) {
     return `<div class="set-row" data-set="${si}">
       <span class="set-n">${si + 1}</span>
-      <input type="number" class="s-weight" value="${st.weight != null ? esc(st.weight) : ""}" step="5" min="0" placeholder="added wt" title="Added / external load only — not bodyweight. Leave blank for pure bodyweight moves." />
+      <input type="number" class="s-weight" value="${st.weight != null ? esc(st.weight) : ""}" step="any" min="0" inputmode="decimal" placeholder="added wt" title="Added / external load only — not bodyweight. Any number, including decimals (e.g. 16 or 12.5)." />
       <input type="number" class="s-reps" value="${st.reps != null ? esc(st.reps) : ""}" min="0" placeholder="reps" />
       <input type="number" class="s-rpe" value="${st.rpe != null ? esc(st.rpe) : ""}" min="1" max="10" step="0.5" placeholder="1–10" title="Rate of Perceived Exertion, 1–10. 10 = max effort (0 reps left); 8 = ~2 reps in reserve." />
       <button type="button" class="mini-btn remove" data-remove-set="${si}">✕</button>
