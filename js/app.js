@@ -381,7 +381,7 @@
       </div>
       <div class="form-row"><label>Title<input type="text" name="title" value="${esc(p.title || "")}" placeholder="e.g. Strength — Legs" /></label></div>
 
-      <div id="exercise-log" class="exercise-log">${(p.exercises || []).map((ex, i) => exerciseHTML(ex, i)).join("")}</div>
+      <div id="exercise-log" class="exercise-log">${(p.exercises || []).map((ex, i) => exerciseHTML(ex, i, p.type)).join("")}</div>
       <button type="button" class="ghost-btn" id="add-exercise">＋ Add exercise</button>
 
       <div class="form-row metrics-row" style="margin-top:12px">
@@ -398,9 +398,44 @@
     </form>`;
   }
   function metric(p, k) { return p.metrics && p.metrics[k] != null ? esc(p.metrics[k]) : ""; }
-  function exerciseHTML(ex, idx) {
+  /* Exercise-name picker: the planned movement plus its alternatives, or every
+   * movement in the workout type when adding a new exercise, plus "Other". */
+  const OTHER_EXERCISE = "__other__";
+  function itemAltNames(it) { return (it.alts || (alternativesFor(it.name) || {}).alts || []).map((a) => a.name); }
+  function uniq(list) { return Array.from(new Set(list)); }
+  function exerciseChoices(typeId, name) {
+    const t = workoutType(typeId);
+    const items = t ? t.items.filter((it) => it.sets) : [];
+    const all = items.map((it) => ({ label: it.name, planned: it.name, names: uniq([it.name].concat(itemAltNames(it))) }));
+    if (!name) return all;
+    const hit = all.find((g) => g.names.includes(name));
+    if (hit) return [{ label: null, planned: hit.planned, names: hit.names }];
+    if (all.length) return all;
+    const g = alternativesFor(name);
+    if (g) return [{ label: null, planned: null, names: uniq([name].concat(g.alts.map((a) => a.name))) }];
+    return all;
+  }
+  function exerciseNameHTML(ex, typeId) {
+    const name = ex.name || "";
+    const groups = exerciseChoices(typeId, name);
+    if (!groups.length) return `<input type="text" class="ex-name-input" value="${esc(name)}" placeholder="Exercise name" />`;
+    const isOther = !!name && !groups.some((g) => g.names.includes(name));
+    let picked = false;
+    const opt = (n, planned) => {
+      const sel = !picked && n === name; if (sel) picked = true;
+      return `<option value="${esc(n)}" ${sel ? "selected" : ""}>${esc(n)}${n === planned && !groups[0].label ? " (planned)" : ""}</option>`;
+    };
+    const body = groups.map((g) => g.label
+      ? `<optgroup label="${esc(g.label)}">${g.names.map((n) => opt(n, g.planned)).join("")}</optgroup>`
+      : g.names.map((n) => opt(n, g.planned)).join("")).join("");
+    return `<div class="ex-name-pick">
+      <select class="ex-name-select" aria-label="Exercise">${name ? "" : `<option value="" selected disabled>Choose an exercise…</option>`}${body}<option value="${OTHER_EXERCISE}" ${isOther ? "selected" : ""}>Other (type it in)…</option></select>
+      <input type="text" class="ex-name-input" value="${isOther ? esc(name) : ""}" placeholder="Type the exercise you did" ${isOther ? "" : "hidden"} />
+    </div>`;
+  }
+  function exerciseHTML(ex, idx, typeId) {
     return `<div class="exlog-item" data-ex="${idx}">
-      <div class="exlog-head"><input type="text" class="ex-name-input" value="${esc(ex.name || "")}" placeholder="Exercise name" /><button type="button" class="mini-btn remove" data-remove-ex="${idx}">✕</button></div>
+      <div class="exlog-head">${exerciseNameHTML(ex, typeId)}<button type="button" class="mini-btn remove" data-remove-ex="${idx}">✕</button></div>
       <div class="set-rows">
         <div class="set-row"><span class="set-n"></span><span class="muted small" title="External / added load only — not bodyweight. Leave blank for pure bodyweight moves (e.g. box jumps).">weight</span><span class="muted small">reps</span><span class="muted small" title="Rate of Perceived Exertion, 1–10. 10 = max effort (no reps left); 8 = ~2 reps in reserve.">RPE</span><span></span></div>
         ${(ex.sets || [{}]).map((st, si) => setRowHTML(st, si)).join("")}
@@ -422,7 +457,7 @@
     const form = $("#log-form");
     $("#add-exercise").addEventListener("click", () => {
       const host = $("#exercise-log"); const idx = host.children.length;
-      host.insertAdjacentHTML("beforeend", exerciseHTML(emptyExercise(), idx));
+      host.insertAdjacentHTML("beforeend", exerciseHTML(emptyExercise(), idx, form.elements.type.value));
     });
     const typeSel = form.elements.type, titleIn = form.elements.title;
     let prevType = typeSel.value;
@@ -430,6 +465,13 @@
       const prevTitle = (workoutType(prevType) || {}).title || "";
       if (!titleIn.value || titleIn.value === prevTitle) titleIn.value = (workoutType(typeSel.value) || {}).title || "";
       prevType = typeSel.value;
+    });
+    form.addEventListener("change", (e) => {
+      const sel = e.target.closest(".ex-name-select");
+      if (!sel) return;
+      const input = sel.parentElement.querySelector(".ex-name-input");
+      input.hidden = sel.value !== OTHER_EXERCISE;
+      if (!input.hidden) input.focus();
     });
     form.addEventListener("click", (e) => {
       const addSet = e.target.closest("[data-add-set]");
@@ -447,7 +489,8 @@
   function saveLogForm(form) {
     const fd = new FormData(form);
     const exercises = $$("#exercise-log .exlog-item").map((item) => {
-      const name = $(".ex-name-input", item).value.trim();
+      const sel = $(".ex-name-select", item);
+      const name = (sel && sel.value !== OTHER_EXERCISE ? sel.value : $(".ex-name-input", item).value).trim();
       const sets = $$(".set-row[data-set]", item).map((r) => ({
         weight: r.querySelector(".s-weight").value, reps: r.querySelector(".s-reps").value, rpe: r.querySelector(".s-rpe").value,
       })).filter((s) => s.weight !== "" || s.reps !== "");

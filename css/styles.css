@@ -204,6 +204,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); bo
 .exlog-item { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px; }
 .exlog-head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .exlog-head input { flex: 1; }
+.ex-name-pick { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.exlog-head { align-items: flex-start; }
 .set-rows { display: flex; flex-direction: column; gap: 6px; }
 .set-row { display: grid; grid-template-columns: 24px 1fr 1fr 1fr 32px; gap: 6px; align-items: center; }
 .set-row .set-n { font-size: .74rem; color: var(--text-muted); text-align: center; }

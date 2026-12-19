@@ -60,6 +60,10 @@ the same body part**, done first while fresh:
 - **Month view:** a calendar with an icon per logged workout. Tap a day to open it.
 - **Tracker:** record weight / reps / RPE per set, plus duration, distance,
   rounds and best breath-hold. Edit or delete any entry.
+  - Each exercise name is a **dropdown**: the planned movement (marked
+    *planned*), its alternatives, and **Other (type it in)…** for anything else.
+    Did a swap? Just pick it instead of typing. **＋ Add exercise** offers every
+    movement in that workout type, grouped by the planned exercise.
   - **Weight = *added / external* load only** — not bodyweight. Leave it blank
     for bodyweight moves.
   - **RPE (1–10):** 10 = max effort / 0 reps left, 8 ≈ 2 reps in reserve.
